@@ -34,15 +34,16 @@ from infra.presentation.dtos.solution.response import (
 
 # Version
 from infra.presentation.dtos.version.request import (
+    INITIAL_VERSION_DESCRIPTION,
     VersionCreateRequest,
     VersionPartialUpdateRequest,
-    default_version_descriptions,
 )
 from infra.presentation.dtos.version.response import (
     VersionResponse,
 )
 
 __all__ = [
+    "INITIAL_VERSION_DESCRIPTION",
     "AdminUserUpdateRequest",
     "GoogleLoginRequest",
     "GoogleLoginResponse",
@@ -60,5 +61,4 @@ __all__ = [
     "VersionCreateRequest",
     "VersionPartialUpdateRequest",
     "VersionResponse",
-    "default_version_descriptions",
 ]

@@ -37,9 +37,9 @@ from infra.presentation.dtos.solution.request import (
 )
 from infra.presentation.dtos.solution.response import SolutionResponse
 from infra.presentation.dtos.version.request import (
+    INITIAL_VERSION_DESCRIPTION,
     VersionCreateRequest,
     VersionPartialUpdateRequest,
-    default_version_descriptions,
 )
 from infra.presentation.dtos.version.response import VersionResponse
 
@@ -92,7 +92,7 @@ async def create_solution_endpoint(
     # 2. Create the initial version
     version_command = CreateVersionCommand(
         submodels=[],
-        description=default_version_descriptions[0],
+        description=INITIAL_VERSION_DESCRIPTION,
         solution_id=entity.id,
         current_user_id=str(current_user.id),
     )

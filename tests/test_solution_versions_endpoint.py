@@ -129,3 +129,22 @@ class TestSaveSolutionVersion:
 
             assert response.status_code == 404
             update_version.assert_not_awaited()
+
+
+@pytest.mark.integration
+class TestCreateSolutionInitialVersion:
+
+    @pytest.mark.asyncio
+    async def test_new_solution_starts_with_project_v1_0(self, authenticated_client, mock_user):
+        solution = make_solution(str(mock_user.id))
+        with patch('infra.persistence.repositories.SolutionRepositoryImpl.save', new_callable=AsyncMock) as save_solution, \
+             patch('infra.persistence.repositories.SolutionRepositoryImpl.get_by_id', new_callable=AsyncMock) as get_solution, \
+             patch('infra.persistence.repositories.VersionRepositoryImpl.save', new_callable=AsyncMock) as save_version:
+            save_solution.side_effect = lambda entity: solution if entity.id != SOLUTION_ID else entity
+            get_solution.return_value = solution
+            save_version.side_effect = lambda entity: entity
+
+            response = await authenticated_client.post("/solutions", json={"name": "Shop"})
+
+            assert response.status_code == 201
+            assert save_version.await_args.args[0].description == "project v1.0"

@@ -1,15 +1,15 @@
 from infra.presentation.dtos.version.request import (
+    INITIAL_VERSION_DESCRIPTION,
     VersionCreateRequest,
     VersionPartialUpdateRequest,
-    default_version_descriptions,
 )
 from infra.presentation.dtos.version.response import (
     VersionResponse,
 )
 
 __all__ = [
+    "INITIAL_VERSION_DESCRIPTION",
     "VersionCreateRequest",
     "VersionPartialUpdateRequest",
     "VersionResponse",
-    "default_version_descriptions",
 ]
