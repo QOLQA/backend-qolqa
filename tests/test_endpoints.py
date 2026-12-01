@@ -261,10 +261,12 @@ class TestVersionEndpoints:
         
         with patch('infra.persistence.repositories.SolutionRepositoryImpl.get_by_id', new_callable=AsyncMock) as mock_get_one, \
              patch('infra.persistence.repositories.SolutionRepositoryImpl.save', new_callable=AsyncMock) as mock_modify_solution, \
+             patch('infra.persistence.repositories.VersionRepositoryImpl.get_by_id', new_callable=AsyncMock) as mock_get_version, \
              patch('infra.presentation.routers.solution.update_version', new_callable=AsyncMock) as mock_modify_version:
-            
+
             mock_get_one.return_value = mock_solution
             mock_modify_solution.return_value = mock_solution
+            mock_get_version.return_value = mock_version
             mock_modify_version.return_value = mock_version
             
             response = await authenticated_client.patch(

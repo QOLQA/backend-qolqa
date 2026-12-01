@@ -1,6 +1,5 @@
 import logging
 import pprint
-from datetime import UTC, datetime
 
 from fastapi import APIRouter, Request, status
 
@@ -15,11 +14,14 @@ from application.use_cases.solution.GetAllSolutionsForUser import (
     get_all_solutions_for_user,
 )
 from application.use_cases.solution.GetSolutionById import get_solution_by_id
+from application.use_cases.solution.MarkVersionAsLastSaved import (
+    mark_version_as_last_saved,
+)
 from application.use_cases.solution.UpdateSolution import update_solution
 from application.use_cases.version.CreateVersion import create_version
 from application.use_cases.version.UpdateVersion import update_version
 from config.rate_limiter import limiter
-from domain.errors import Forbidden
+from domain.errors import Forbidden, Missing
 from infra.persistence.audit import log_access_denied, log_resource_operation
 from infra.persistence.mappers import SolutionMapper, VersionMapper
 from infra.presentation.dependencies import (
@@ -98,10 +100,8 @@ async def create_solution_endpoint(
         version_repository, solution_repository, version_command
     )
 
-    # 3. Update last_version_saved on the solution
-    entity.last_version_saved = version_entity.id
-    entity.last_updated_at = datetime.now(UTC)
-    updated_entity = await solution_repository.save(entity)
+    # 3. Mark it as the last saved version (also stores its preview)
+    updated_entity = await mark_version_as_last_saved(solution_repository, entity, version_entity)
 
     logger.info("=" * 60)
     logger.info(">>>>>>>>>>>>> SOLUTION CREATED (clean arch):")
@@ -223,10 +223,8 @@ async def create_version_for_solution_endpoint(
     )
     version_entity = await create_version(version_repository, solution_repository, command)
 
-    # Update last_version_saved in the solution
-    solution_entity.last_version_saved = version_entity.id
-    solution_entity.last_updated_at = datetime.now(UTC)
-    await solution_repository.save(solution_entity)
+    # Mark it as the last saved version (also stores its preview)
+    await mark_version_as_last_saved(solution_repository, solution_entity, version_entity)
 
     log_resource_operation(
         action="version.create",
@@ -258,15 +256,19 @@ async def update_solution_version_endpoint(
     if solution_entity.user_id != str(current_user.id):
         raise Forbidden(msg="Not authorized to modify this solution")
 
-    # Update last_version_saved field in the solution
-    solution_entity.last_version_saved = version_id
-    solution_entity.last_updated_at = datetime.now(UTC)
-    await solution_repository.save(solution_entity)
+    # The version must belong to the solution in the URL
+    current_version = await version_repository.get_by_id(version_id)
+    if current_version.solution_id != solution_id:
+        raise Missing(msg=f'The version {version_id} does not belong to solution {solution_id}.')
 
     # Update the version
     version_entity = await update_version(
         version_repository, solution_repository, version_id, version_update, str(current_user.id)
     )
+
+    # Mark it as the last saved version, with the preview of what was just
+    # stored (update_version returns the full version, not just the patch)
+    await mark_version_as_last_saved(solution_repository, solution_entity, version_entity)
 
     log_resource_operation(
         action="version.update",
