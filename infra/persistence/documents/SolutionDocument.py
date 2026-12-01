@@ -30,4 +30,7 @@ class SolutionDocument(MongoBaseModel):
     last_version_saved: str = Field(default="unknown", max_length=100)
     src_img: str = Field(default="http://unknown.es", max_length=500)
     last_updated_at: datetime | None = None
+    # Thumbnail summary of `last_version_saved` ({nodes, edges, total_nodes}),
+    # refreshed whenever a version is saved.
+    preview: dict | None = None
     versions: list[EmbeddedVersion] = Field(default=[])

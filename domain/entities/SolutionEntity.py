@@ -1,13 +1,18 @@
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
+from domain.entities.SolutionPreview import SolutionPreview
 from domain.entities.VersionEntity import VersionEntity
 from domain.errors import Forbidden
 
 
 @dataclass
 class SolutionEntity:
-    """Pure domain entity for a Solution. No infrastructure dependencies."""
+    """Pure domain entity for a Solution. No infrastructure dependencies.
+
+    `preview` is the thumbnail summary of `last_version_saved`; it is None until
+    a version is saved.
+    """
 
     id: str
     name: str
@@ -15,6 +20,7 @@ class SolutionEntity:
     last_version_saved: str = "unknown"
     src_img: str = "http://unknown.es"
     last_updated_at: datetime | None = None
+    preview: SolutionPreview | None = None
     versions: list[VersionEntity] = field(default_factory=list)
 
     # ------------------------------------------------------------------ #
