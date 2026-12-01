@@ -85,6 +85,18 @@ class SolutionEntity:
         self.last_version_saved = version_name[:100]
         self.last_updated_at = datetime.now(UTC)
 
+    def record_saved_version(self, version: VersionEntity) -> None:
+        """Make `version` the last saved one and rebuild the thumbnail from it.
+
+        Both fields change together so the preview always describes the version
+        that opens when the project is reopened.
+        """
+        if version.solution_id != self.id:
+            raise ValueError("Version solution_id must match this solution's ID")
+        self.last_version_saved = version.id[:100]
+        self.preview = SolutionPreview.from_submodels(version.submodels)
+        self.last_updated_at = datetime.now(UTC)
+
     def add_version(self, version: VersionEntity) -> None:
         """Add a version to this solution."""
         if not version:
