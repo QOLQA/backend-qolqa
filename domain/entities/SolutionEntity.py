@@ -97,6 +97,12 @@ class SolutionEntity:
         self.preview = SolutionPreview.from_submodels(version.submodels)
         self.last_updated_at = datetime.now(UTC)
 
+    def clear_saved_version(self) -> None:
+        """Forget the last saved version, e.g. after its only version was deleted."""
+        self.last_version_saved = "unknown"
+        self.preview = SolutionPreview()
+        self.last_updated_at = datetime.now(UTC)
+
     def add_version(self, version: VersionEntity) -> None:
         """Add a version to this solution."""
         if not version:
