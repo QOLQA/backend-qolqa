@@ -214,17 +214,19 @@ async def create_version_for_solution_endpoint(
     if solution_entity.user_id != str(current_user.id):
         raise Forbidden(msg="Not authorized to create versions for this solution")
 
-    # Ensure solution_id in version_create matches the URL parameter
-    version_create.solution_id = solution_id
-
-    # Create the version
-    version_entity = await create_version(
-        version_repository, solution_repository, version_create, str(current_user.id)
+    # The URL decides the target solution, whatever the body says
+    command = CreateVersionCommand(
+        submodels=version_create.submodels,
+        description=version_create.description,
+        solution_id=solution_id,
+        current_user_id=str(current_user.id),
     )
+    version_entity = await create_version(version_repository, solution_repository, command)
 
     # Update last_version_saved in the solution
-    update_request = SolutionPartialUpdateRequest(last_version_saved=version_entity.id)
-    await solution_repository.update(solution_id, update_request)
+    solution_entity.last_version_saved = version_entity.id
+    solution_entity.last_updated_at = datetime.now(UTC)
+    await solution_repository.save(solution_entity)
 
     log_resource_operation(
         action="version.create",
