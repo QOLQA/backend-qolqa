@@ -13,7 +13,8 @@ class SolutionEntity:
     name: str
     user_id: str
     last_version_saved: str = "unknown"
-    src_img: str = "http://unknown.es"
+    # Empty means "no image": the frontend must not try to download anything.
+    src_img: str = ""
     last_updated_at: datetime | None = None
     versions: list[VersionEntity] = field(default_factory=list)
 
@@ -28,7 +29,7 @@ class SolutionEntity:
         name: str,
         user_id: str,
         last_version_saved: str = "unknown",
-        src_img: str = "http://unknown.es",
+        src_img: str = "",
     ) -> "SolutionEntity":
         """Create a new solution."""
         if not name or not name.strip():

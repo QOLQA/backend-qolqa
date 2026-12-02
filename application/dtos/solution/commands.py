@@ -9,7 +9,7 @@ class CreateSolutionCommand:
     """Command to create a new solution."""
     name: str
     last_version_saved: str = "unknown"
-    src_img: str = "http://unknown.es"
+    src_img: str = ""
     user_id: str = ""  # Injected from auth context
 
 

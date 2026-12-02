@@ -22,7 +22,9 @@ class SolutionMapper:
             name=raw['name'],
             user_id=raw['user_id'],
             last_version_saved=raw.get('last_version_saved', 'unknown'),
-            src_img=raw.get('src_img', 'http://unknown.es'),
+            # Missing field → "" (no image). A stored legacy placeholder is
+            # returned untouched: existing documents are not migrated.
+            src_img=raw.get('src_img', ''),
             last_updated_at=raw.get('last_updated_at'),
             versions=versions or [],
         )

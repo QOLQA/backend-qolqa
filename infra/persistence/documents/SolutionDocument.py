@@ -28,6 +28,6 @@ class SolutionDocument(MongoBaseModel):
     name: str = Field(min_length=1, max_length=200)
     user_id: str
     last_version_saved: str = Field(default="unknown", max_length=100)
-    src_img: str = Field(default="http://unknown.es", max_length=500)
+    src_img: str = Field(default="", max_length=500)
     last_updated_at: datetime | None = None
     versions: list[EmbeddedVersion] = Field(default=[])
