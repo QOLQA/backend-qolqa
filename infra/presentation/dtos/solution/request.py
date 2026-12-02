@@ -7,7 +7,7 @@ class SolutionCreateRequest(BaseModel):
 
     name: str = Field(min_length=1, max_length=200)
     last_version_saved: str = Field(default="unknown", max_length=100)
-    src_img: str = Field(default="http://unknown.es", max_length=500)
+    src_img: str = Field(default="", max_length=500)
 
     @field_validator('name')
     @classmethod

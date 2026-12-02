@@ -51,7 +51,7 @@ class TestSolutionValidation:
         solution = SolutionCreate(name="Test")
         
         assert solution.last_version_saved == "unknown"
-        assert solution.src_img == "http://unknown.es"
+        assert solution.src_img == ""
     
     @pytest.mark.skip(reason="user_id removed from SolutionCreate — injected by endpoint from current_user")
     def test_solution_with_user_id(self):

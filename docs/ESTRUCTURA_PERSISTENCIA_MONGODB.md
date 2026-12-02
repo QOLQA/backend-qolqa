@@ -117,7 +117,7 @@ database = motor_client['qolqa']
 | `name` | `str` | Sí | Nombre de la solución (1–200 chars) |
 | `user_id` | `str` | Sí | ID del usuario propietario (filtrado de ownership) |
 | `last_version_saved` | `str` | Sí | Nombre de la última versión guardada (default: `"unknown"`) |
-| `src_img` | `str` | Sí | URL de imagen/captura visual del modelo (default: `"http://unknown.es"`, max 500 chars) |
+| `src_img` | `str` | Sí | URL de imagen/captura visual del modelo (default: `""` = sin imagen, max 500 chars) |
 | `last_updated_at` | `datetime` | No | Fecha de última actualización |
 | `versions` | `list` | No | **No se usa** — las versiones viven en colección separada `versions` |
 
@@ -273,13 +273,18 @@ El campo `src_img` en `SolutionEntity` y `SolutionDocument` es simplemente una *
 
 ```python
 # domain/entities/SolutionEntity.py
-src_img: str = "http://unknown.es"  # default
+src_img: str = ""  # default: sin imagen
 
 # def update_image(self, src_img: str)
 #   - Valida que no esté vacío
 #   - Valida que no exceda 500 caracteres
 #   - Almacena la URL como string
 ```
+
+`""` significa **sin imagen**. Los documentos ya guardados **no se migran**: si
+contienen el placeholder histórico `http://unknown.es`, el backend lo devuelve
+tal cual y el frontend lo interpreta como "sin imagen" (así el optimizador de
+imágenes de Next.js no intenta descargarlo).
 
 **Flujo actual:**
 1. El frontend envía una URL de imagen en el `src_img` del request.
