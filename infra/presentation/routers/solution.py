@@ -214,17 +214,23 @@ async def create_version_for_solution_endpoint(
     if solution_entity.user_id != str(current_user.id):
         raise Forbidden(msg="Not authorized to create versions for this solution")
 
-    # Ensure solution_id in version_create matches the URL parameter
-    version_create.solution_id = solution_id
-
     # Create the version
+    command = CreateVersionCommand(
+        submodels=version_create.submodels,
+        description=version_create.description,
+        # The URL owns the solution id: never trust the body for it
+        solution_id=solution_id,
+        current_user_id=str(current_user.id),
+    )
     version_entity = await create_version(
-        version_repository, solution_repository, version_create, str(current_user.id)
+        version_repository, solution_repository, command
     )
 
-    # Update last_version_saved in the solution
-    update_request = SolutionPartialUpdateRequest(last_version_saved=version_entity.id)
-    await solution_repository.update(solution_id, update_request)
+    # Update last_version_saved in the solution. ISolutionRepository exposes
+    # save() only (no update()), so persist the mutated entity exactly like the
+    # sibling update_solution_version_endpoint does.
+    solution_entity.update_last_version(version_entity.id)
+    await solution_repository.save(solution_entity)
 
     log_resource_operation(
         action="version.create",
