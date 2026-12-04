@@ -205,24 +205,26 @@ class TestPostSolutionsImageContract:
 
     async def _post(self, client, auth_headers, payload):
         captured: dict = {}
-        version = VersionEntity(
-            id=str(ObjectId()),
-            description="Initial version",
-            solution_id=str(ObjectId()),
-            submodels=[],
-        )
+
+        async def _create_version(_version_repo, _solution_repo, command):
+            # Like the real use case: the version belongs to the solution in the command
+            return VersionEntity(
+                id=str(ObjectId()),
+                description=command.description,
+                solution_id=command.solution_id,
+                submodels=[],
+            )
 
         with patch(
             "infra.presentation.routers.solution.create_solution",
             new=self._create_side_effect(captured),
         ), patch(
             "infra.presentation.routers.solution.create_version",
-            new_callable=AsyncMock,
-        ) as mock_create_version, patch(
+            new=_create_version,
+        ), patch(
             "infra.persistence.repositories.SolutionRepositoryImpl.save",
             new_callable=AsyncMock,
         ) as mock_save:
-            mock_create_version.return_value = version
             mock_save.side_effect = lambda entity: entity
             response = await client.post("/solutions", json=payload, headers=auth_headers)
 
