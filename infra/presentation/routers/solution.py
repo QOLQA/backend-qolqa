@@ -77,7 +77,7 @@ async def create_solution_endpoint(
     solution_repository: SolutionRepoDep,
     version_repository: VersionRepoDep,
 ) -> SolutionResponse:
-    """Create a new solution with an initial version for the current user."""
+    """Create a new solution seeded with the default empty versions for the current user."""
     # 1. Create the solution
     command = CreateSolutionCommand(
         name=solution_create.name,
@@ -87,19 +87,23 @@ async def create_solution_endpoint(
     )
     entity = await create_solution(solution_repository, command)
 
-    # 2. Create the initial version
-    version_command = CreateVersionCommand(
-        submodels=[],
-        description=default_version_descriptions[0],
-        solution_id=entity.id,
-        current_user_id=str(current_user.id),
-    )
-    version_entity = await create_version(
-        version_repository, solution_repository, version_command
-    )
+    # 2. Create the default empty versions ("project v1.0", "project v2.0")
+    default_versions = []
+    for description in default_version_descriptions:
+        version_command = CreateVersionCommand(
+            submodels=[],
+            description=description,
+            solution_id=entity.id,
+            current_user_id=str(current_user.id),
+        )
+        default_versions.append(
+            await create_version(
+                version_repository, solution_repository, version_command
+            )
+        )
 
-    # 3. Update last_version_saved on the solution
-    entity.last_version_saved = version_entity.id
+    # 3. Point last_version_saved at the first default version ("project v1.0")
+    entity.last_version_saved = default_versions[0].id
     entity.last_updated_at = datetime.now(UTC)
     updated_entity = await solution_repository.save(entity)
 

@@ -4,10 +4,8 @@ from pydantic import BaseModel, Field, field_validator
 from domain.entities.VersionEntity import Submodel
 
 default_version_descriptions = [
-    "version 1",
-    "version 2",
-    "version 3",
-    "version 4"
+    "project v1.0",
+    "project v2.0"
 ]
 
 
