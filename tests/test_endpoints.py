@@ -52,6 +52,7 @@ class TestSolutionsEndpoints:
         """Test successful solution creation"""
         from bson import ObjectId
 
+        from application.dtos.solution.results import CreateSolutionResult
         from domain.entities.SolutionEntity import SolutionEntity
         from domain.entities.VersionEntity import VersionEntity
         
@@ -75,7 +76,13 @@ class TestSolutionsEndpoints:
              patch('infra.presentation.routers.solution.create_version', new_callable=AsyncMock) as mock_create_version, \
              patch('infra.persistence.repositories.SolutionRepositoryImpl.save', new_callable=AsyncMock) as mock_modify:
             
-            mock_create.return_value = expected_solution
+            # The endpoint maps the use-case result (solution + clone counters),
+            # not the bare entity it received before the templates feature.
+            mock_create.return_value = CreateSolutionResult(
+                solution=expected_solution,
+                versions_count=2,
+                queries_count=0,
+            )
             mock_create_version.return_value = mock_version
             mock_modify.return_value = expected_solution
             

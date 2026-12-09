@@ -3,11 +3,6 @@ from pydantic import BaseModel, Field, field_validator
 
 from domain.entities.VersionEntity import Submodel
 
-default_version_descriptions = [
-    "project v1.0",
-    "project v2.0"
-]
-
 
 class VersionCreateRequest(BaseModel):
     """DTO for creating a new version."""

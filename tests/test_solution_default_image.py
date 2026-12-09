@@ -10,6 +10,7 @@ Already-stored documents are NOT migrated: the frontend treats the legacy
 placeholder as "no image", so the mapper must return whatever is stored.
 """
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -20,6 +21,7 @@ from application.dtos.solution.commands import (
     CreateSolutionCommand,
     UpdateSolutionCommand,
 )
+from application.dtos.solution.results import CreateSolutionResult
 from application.dtos.solution.SolutionRequest import (
     SolutionCreateRequest as ApplicationSolutionCreateRequest,
 )
@@ -51,38 +53,71 @@ def _new_solution(src_img: str | None = None) -> SolutionEntity:
     )
 
 
+def _repositories() -> SimpleNamespace:
+    """Repository-level doubles for the create use case (never Motor level).
+
+    ``create_solution`` also creates the two empty default versions, and
+    ``create_version`` re-reads the solution to check ownership, so the solution
+    double answers any id with an owned entity.
+    """
+    solution_repo = AsyncMock()
+    solution_repo.save = AsyncMock(side_effect=lambda entity: entity)
+    solution_repo.get_by_id = AsyncMock(
+        side_effect=lambda solution_id: SolutionEntity(
+            id=solution_id, name="Mi Solución", user_id=OWNER_ID
+        )
+    )
+    version_repo = AsyncMock()
+    version_repo.save = AsyncMock(side_effect=lambda entity: entity)
+    query_repo = AsyncMock()
+    query_repo.save = AsyncMock(side_effect=lambda entity: entity)
+    template_repo = AsyncMock()
+    return SimpleNamespace(
+        solution=solution_repo,
+        version=version_repo,
+        query=query_repo,
+        template=template_repo,
+    )
+
+
 @pytest.mark.unit
 class TestCreateSolutionDefaultImage:
     """Creating a solution without src_img must store and return ''."""
 
     @pytest.mark.asyncio
     async def test_create_without_src_img_stores_and_returns_empty_string(self):
-        mock_repo = AsyncMock()
-        mock_repo.save = AsyncMock(side_effect=lambda entity: entity)
+        repos = _repositories()
 
-        entity = await create_solution(
-            mock_repo,
+        result = await create_solution(
+            repos.solution,
             CreateSolutionCommand(name="Mi Solución", user_id=OWNER_ID),
+            repos.version,
+            repos.query,
+            repos.template,
         )
+        entity = result.solution
 
         assert entity.src_img == ""
         # The document actually handed to MongoDB (via the mapper) is empty too.
         assert SolutionMapper.to_persistence(entity)["src_img"] == ""
-        assert mock_repo.save.await_args.args[0].src_img == ""
+        assert repos.solution.save.await_args_list[0].args[0].src_img == ""
 
     @pytest.mark.asyncio
     async def test_create_keeps_explicit_src_img(self):
-        mock_repo = AsyncMock()
-        mock_repo.save = AsyncMock(side_effect=lambda entity: entity)
+        repos = _repositories()
 
-        entity = await create_solution(
-            mock_repo,
+        result = await create_solution(
+            repos.solution,
             CreateSolutionCommand(
                 name="Mi Solución",
                 user_id=OWNER_ID,
                 src_img=EXPLICIT_IMAGE,
             ),
+            repos.version,
+            repos.query,
+            repos.template,
         )
+        entity = result.solution
 
         assert entity.src_img == EXPLICIT_IMAGE
         assert SolutionMapper.to_persistence(entity)["src_img"] == EXPLICIT_IMAGE
@@ -191,14 +226,23 @@ class TestPostSolutionsImageContract:
 
     @staticmethod
     def _create_side_effect(captured: dict):
-        async def _create_solution(_repository, command):
+        async def _create_solution(
+            _repository, command, _version_repository, _query_repository, _template_repository
+        ):
             captured["command"] = command
-            return SolutionEntity.create(
+            solution = SolutionEntity.create(
                 id=str(ObjectId()),
                 name=command.name,
                 user_id=command.user_id,
                 last_version_saved=command.last_version_saved,
                 src_img=command.src_img,
+            )
+            # The endpoint consumes the use-case result, which carries the clone
+            # counters; without a template they stay out of the response.
+            return CreateSolutionResult(
+                solution=solution,
+                versions_count=2,
+                queries_count=0,
             )
 
         return _create_solution

@@ -46,3 +46,18 @@ class SolutionResponse(BaseModel):
 
     class Config:
         populate_by_name = True
+
+
+class SolutionCreateResponse(SolutionResponse):
+    """Response of ``POST /solutions``.
+
+    S4: when the request carried a ``template``, the counters of what was cloned
+    are added. Without a template the body must stay byte-for-byte the one the
+    API returned before the templates feature, so the endpoint serializes this
+    model with ``response_model_exclude_unset=True``: a field that is not
+    explicitly set is left out, and every inherited field is always set by the
+    mapper (including ``preview`` and ``versions``, even when null/empty).
+    """
+
+    versions_count: int | None = None
+    queries_count: int | None = None

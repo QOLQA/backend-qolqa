@@ -242,7 +242,12 @@ GetUserByIdUseCaseDep = Annotated[Callable, Depends(get_get_user_by_id_use_case)
 # ---------------------------------------------------------------------------
 # Solution use-case factories
 # ---------------------------------------------------------------------------
-def get_create_solution_use_case(repository: SolutionRepoDep) -> Callable:
+def get_create_solution_use_case(
+    repository: SolutionRepoDep,
+    version_repository: VersionRepoDep,
+    query_repository: QueryRepoDep,
+    template_repository: TemplateRepoDep,
+) -> Callable:
     from application.use_cases.solution.CreateSolution import create_solution
 
     return create_solution

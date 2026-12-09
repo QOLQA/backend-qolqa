@@ -3,11 +3,13 @@ from infra.presentation.dtos.solution.request import (
     SolutionPartialUpdateRequest,
 )
 from infra.presentation.dtos.solution.response import (
+    SolutionCreateResponse,
     SolutionResponse,
 )
 
 __all__ = [
     "SolutionCreateRequest",
+    "SolutionCreateResponse",
     "SolutionPartialUpdateRequest",
     "SolutionResponse",
 ]

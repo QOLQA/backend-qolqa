@@ -41,6 +41,20 @@ class Forbidden(DomainException):
         self.msg = msg
 
 
+class InvalidTemplateSlug(DomainException):
+    """Raised when the requested ``template`` slug does not match ^[a-z0-9-]+$.
+
+    The HTTP contract for this rule is 422 (S4), not the 400 ``Format`` maps to:
+    the presentation exception handlers register this class explicitly.
+    """
+
+    def __init__(
+        self,
+        msg: str = "El formato de la plantilla no es válido (debe cumplir ^[a-z0-9-]+$)",
+    ) -> None:
+        self.msg = msg
+
+
 class AuthException(DomainException):
     """Base class for authentication failures (bad credentials, invalid tokens, wrong provider)."""
 

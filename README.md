@@ -179,7 +179,7 @@ Once the server is running, interactive API documentation is available:
 | `/auth/register`      | POST   | Register a new user              |
 | `/auth/login`         | POST   | Login and get JWT token          |
 | `/solutions`          | GET    | List all solutions for user      |
-| `/solutions`          | POST   | Create a new schema solution     |
+| `/solutions`          | POST   | Create a solution (optionally from a `template`) |
 | `/solutions/{id}`     | GET    | Get solution details             |
 | `/solutions/{id}`     | PUT    | Update solution                  |
 | `/solutions/{id}`     | DELETE | Delete solution                  |
@@ -258,6 +258,71 @@ the frontend rejects the whole response when a single row is malformed.
 
 To fill or refresh the collection, see [Running the seed](#running-the-seed); to hide a
 template without deleting it, set `"is_active": false` in its JSON and run it again.
+
+### Creating a project from a template: `POST /solutions`
+
+`POST /solutions` accepts an optional `template` slug. Without it — or with `null`,
+`""` or a blank string — the endpoint behaves **exactly as before**: the project is
+created with two empty versions, `project v1.0` and `project v2.0`, and
+`last_version_saved` points at `project v1.0`. The tour and "Nuevo proyecto" keep
+sending only `name`.
+
+```json
+{ "name": "Mi tienda", "template": "ecommerce" }
+```
+
+When `template` is present, the active template is cloned into a **new, independent**
+project:
+
+1. the slug format (`^[a-z0-9-]+$`) is validated → `422`;
+2. the template is read with `{ slug, is_active: true }` → `404` when it is missing or
+   inactive;
+3. the solution row is created;
+4. one version per template version: new `_id`, the new `solution_id`, and the
+   `description` / `submodels` copied — the node and edge ids inside the graph are
+   kept, because they live inside the version;
+5. one query per template query: new `_id` and the new `solution_id`;
+6. `last_version_saved` points at the **last** cloned version, and the preview is
+   refreshed with the same function used when saving a version, so the project card
+   shows its thumbnail;
+7. the template document is never written: the project owns its rows and its copy of
+   the diagram, so editing the project never affects the template (and updating the
+   template never affects projects created from it).
+
+```json
+{
+  "_id": "6660aa...f3",
+  "name": "Mi tienda",
+  "user_id": "6660b1...01",
+  "last_version_saved": "6660ab...02",
+  "src_img": "",
+  "last_updated_at": "2026-01-15T10:00:00Z",
+  "versions": [],
+  "preview": { "nodes": [], "edges": [], "total_nodes": 6 },
+  "versions_count": 2,
+  "queries_count": 6
+}
+```
+
+`versions_count` and `queries_count` are only present when a template was cloned;
+without one the body is the same one the API returned before templates existed.
+
+| Case | Status | Body |
+| ---- | ------ | ---- |
+| `name` empty | 422 | FastAPI validation body (the `name` field) |
+| `template` with an invalid format | 422 | `{ "detail": "El formato de la plantilla no es válido (debe cumplir ^[a-z0-9-]+$)" }` |
+| Template missing or inactive | 404 | `{ "detail": "Plantilla no encontrada" }` |
+| Failure while cloning | 500 | no partial data (see below) |
+
+**Atomicity by compensation:** the flow does not use a MongoDB transaction. If any
+step after the solution insert fails — a version, a query, or the save that persists
+`last_version_saved` and the preview — the queries, the versions and the solution
+created for that project are deleted (children first) and the failure is re-raised, so
+the client receives a `500` and no half-built project is left behind. A failing
+cleanup is logged and never masks the original error.
+
+See [Listing templates](#listing-templates-get-templates) for the catalogue and
+[Running the seed](#running-the-seed) to load or refresh it.
 
 ### Running the seed
 

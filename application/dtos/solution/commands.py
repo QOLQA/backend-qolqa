@@ -6,11 +6,16 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class CreateSolutionCommand:
-    """Command to create a new solution."""
+    """Command to create a new solution.
+
+    ``template`` is the optional public template slug to clone into the new
+    project (S4). Absent, ``None`` or blank keeps the default empty versions.
+    """
     name: str
     last_version_saved: str = "unknown"
     src_img: str = ""
     user_id: str = ""  # Injected from auth context
+    template: str | None = None
 
 
 @dataclass(frozen=True)
