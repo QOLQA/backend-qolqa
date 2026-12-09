@@ -1,0 +1,251 @@
+{
+  "slug": "ecommerce",
+  "name": "E-commerce simple",
+  "description": "Productos, clientes, pedidos y pagos",
+  "order": 1,
+  "is_active": true,
+  "versions": [
+    {
+      "description": "project v1.0",
+      "submodels": [
+        {
+          "nodes": [
+            {
+              "id": "v1-customers",
+              "name": "customers",
+              "type": "entity",
+              "position": { "x": 80, "y": 60 },
+              "cols": [
+                { "id": "v1-customers-id", "name": "id", "type": "PK" },
+                { "id": "v1-customers-email", "name": "email", "type": "string" },
+                { "id": "v1-customers-full-name", "name": "full_name", "type": "string" },
+                { "id": "v1-customers-phone", "name": "phone", "type": "string" },
+                { "id": "v1-customers-created-at", "name": "created_at", "type": "datetime" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-orders",
+              "name": "orders",
+              "type": "entity",
+              "position": { "x": 420, "y": 60 },
+              "cols": [
+                { "id": "v1-orders-id", "name": "id", "type": "PK" },
+                { "id": "v1-orders-customer-id", "name": "customer_id", "type": "ref" },
+                { "id": "v1-orders-status", "name": "status", "type": "string" },
+                { "id": "v1-orders-ordered-at", "name": "ordered_at", "type": "datetime" },
+                { "id": "v1-orders-total", "name": "total", "type": "decimal" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-payments",
+              "name": "payments",
+              "type": "entity",
+              "position": { "x": 760, "y": 60 },
+              "cols": [
+                { "id": "v1-payments-id", "name": "id", "type": "PK" },
+                { "id": "v1-payments-order-id", "name": "order_id", "type": "ref" },
+                { "id": "v1-payments-method", "name": "method", "type": "string" },
+                { "id": "v1-payments-status", "name": "status", "type": "string" },
+                { "id": "v1-payments-amount", "name": "amount", "type": "decimal" },
+                { "id": "v1-payments-paid-at", "name": "paid_at", "type": "datetime" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-products",
+              "name": "products",
+              "type": "entity",
+              "position": { "x": 80, "y": 400 },
+              "cols": [
+                { "id": "v1-products-id", "name": "id", "type": "PK" },
+                { "id": "v1-products-sku", "name": "sku", "type": "string" },
+                { "id": "v1-products-name", "name": "name", "type": "string" },
+                { "id": "v1-products-category", "name": "category", "type": "string" },
+                { "id": "v1-products-unit-price", "name": "unit_price", "type": "decimal" },
+                { "id": "v1-products-stock", "name": "stock", "type": "int" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-order-items",
+              "name": "order_items",
+              "type": "entity",
+              "position": { "x": 420, "y": 400 },
+              "cols": [
+                { "id": "v1-order-items-id", "name": "id", "type": "PK" },
+                { "id": "v1-order-items-order-id", "name": "order_id", "type": "ref" },
+                { "id": "v1-order-items-product-id", "name": "product_id", "type": "ref" },
+                { "id": "v1-order-items-quantity", "name": "quantity", "type": "int" },
+                { "id": "v1-order-items-unit-price", "name": "unit_price", "type": "decimal" },
+                { "id": "v1-order-items-line-total", "name": "line_total", "type": "decimal" }
+              ],
+              "nested_nodes": []
+            }
+          ],
+          "edges": [
+            {
+              "id": "v1-edge-customers-orders",
+              "source": "v1-customers",
+              "target": "v1-orders",
+              "cardinality": "1 ... N"
+            },
+            {
+              "id": "v1-edge-orders-payments",
+              "source": "v1-orders",
+              "target": "v1-payments",
+              "cardinality": "1 ... N"
+            },
+            {
+              "id": "v1-edge-orders-order-items",
+              "source": "v1-orders",
+              "target": "v1-order-items",
+              "cardinality": "1 ... N"
+            },
+            {
+              "id": "v1-edge-products-order-items",
+              "source": "v1-products",
+              "target": "v1-order-items",
+              "cardinality": "1 ... N"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "description": "project v2.0",
+      "submodels": [
+        {
+          "nodes": [
+            {
+              "id": "v2-orders",
+              "name": "orders",
+              "type": "entity",
+              "position": { "x": 80, "y": 60 },
+              "cols": [
+                { "id": "v2-orders-id", "name": "id", "type": "PK" },
+                { "id": "v2-orders-status", "name": "status", "type": "string" },
+                { "id": "v2-orders-ordered-at", "name": "ordered_at", "type": "datetime" },
+                { "id": "v2-orders-total", "name": "total", "type": "decimal" }
+              ],
+              "nested_nodes": [
+                {
+                  "id": "v2-orders-items",
+                  "name": "items",
+                  "cols": [
+                    { "id": "v2-orders-items-product-id", "name": "product_id", "type": "ref" },
+                    { "id": "v2-orders-items-product-name", "name": "product_name", "type": "string" },
+                    { "id": "v2-orders-items-unit-price", "name": "unit_price", "type": "decimal" },
+                    { "id": "v2-orders-items-quantity", "name": "quantity", "type": "int" },
+                    { "id": "v2-orders-items-line-total", "name": "line_total", "type": "decimal" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... N"
+                },
+                {
+                  "id": "v2-orders-customer",
+                  "name": "customer",
+                  "cols": [
+                    { "id": "v2-orders-customer-id", "name": "customer_id", "type": "ref" },
+                    { "id": "v2-orders-customer-full-name", "name": "full_name", "type": "string" },
+                    { "id": "v2-orders-customer-email", "name": "email", "type": "string" },
+                    { "id": "v2-orders-customer-phone", "name": "phone", "type": "string" }
+                  ],
+                  "nested_nodes": [
+                    {
+                      "id": "v2-orders-customer-shipping-address",
+                      "name": "shipping_address",
+                      "cols": [
+                        { "id": "v2-orders-customer-shipping-street", "name": "street", "type": "string" },
+                        { "id": "v2-orders-customer-shipping-city", "name": "city", "type": "string" },
+                        { "id": "v2-orders-customer-shipping-country", "name": "country", "type": "string" },
+                        { "id": "v2-orders-customer-shipping-zip", "name": "zip", "type": "string" }
+                      ],
+                      "nested_nodes": [],
+                      "cardinality": "1 ... 1"
+                    }
+                  ],
+                  "cardinality": "1 ... 1"
+                },
+                {
+                  "id": "v2-orders-payment",
+                  "name": "payment",
+                  "cols": [
+                    { "id": "v2-orders-payment-id", "name": "payment_id", "type": "ref" },
+                    { "id": "v2-orders-payment-method", "name": "method", "type": "string" },
+                    { "id": "v2-orders-payment-status", "name": "status", "type": "string" },
+                    { "id": "v2-orders-payment-amount", "name": "amount", "type": "decimal" },
+                    { "id": "v2-orders-payment-paid-at", "name": "paid_at", "type": "datetime" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... 1"
+                }
+              ]
+            },
+            {
+              "id": "v2-customers",
+              "name": "customers",
+              "type": "entity",
+              "position": { "x": 560, "y": 60 },
+              "cols": [
+                { "id": "v2-customers-id", "name": "id", "type": "PK" },
+                { "id": "v2-customers-email", "name": "email", "type": "string" },
+                { "id": "v2-customers-full-name", "name": "full_name", "type": "string" },
+                { "id": "v2-customers-phone", "name": "phone", "type": "string" }
+              ],
+              "nested_nodes": [
+                {
+                  "id": "v2-customers-addresses",
+                  "name": "addresses",
+                  "cols": [
+                    { "id": "v2-customers-addresses-label", "name": "label", "type": "string" },
+                    { "id": "v2-customers-addresses-street", "name": "street", "type": "string" },
+                    { "id": "v2-customers-addresses-city", "name": "city", "type": "string" },
+                    { "id": "v2-customers-addresses-country", "name": "country", "type": "string" },
+                    { "id": "v2-customers-addresses-zip", "name": "zip", "type": "string" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... N"
+                }
+              ]
+            }
+          ],
+          "edges": []
+        }
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "full_query": "db.products.updateOne(\n  { sku: \"SKU-1001\" },\n  { $set: { unit_price: 189.9 } }\n)",
+      "collections": ["products"],
+      "highlighted_words": ["updateOne", "products", "unit_price"]
+    },
+    {
+      "full_query": "db.customers.updateOne(\n  { _id: ObjectId(\"6501a1b2c3d4e5f60718293a\") },\n  { $set: { email: \"nuevo.correo@example.com\" } }\n)",
+      "collections": ["customers"],
+      "highlighted_words": ["updateOne", "customers", "email"]
+    },
+    {
+      "full_query": "db.order_items.aggregate([\n  {\n    $group: {\n      _id: \"$product_id\",\n      units: { $sum: \"$quantity\" },\n      revenue: { $sum: \"$line_total\" }\n    }\n  },\n  {\n    $lookup: {\n      from: \"products\",\n      localField: \"_id\",\n      foreignField: \"_id\",\n      as: \"product\"\n    }\n  },\n  { $unwind: \"$product\" },\n  { $sort: { revenue: -1 } }\n])",
+      "collections": ["order_items", "products"],
+      "highlighted_words": ["$group", "$lookup", "$unwind", "$sort"]
+    },
+    {
+      "full_query": "db.orders.findOne({ _id: ObjectId(\"6501a1b2c3d4e5f60718293b\") })",
+      "collections": ["orders"],
+      "highlighted_words": ["findOne", "orders"]
+    },
+    {
+      "full_query": "db.orders.find({ \"customer.customer_id\": ObjectId(\"6501a1b2c3d4e5f60718293c\") })\n  .sort({ ordered_at: -1 })",
+      "collections": ["orders"],
+      "highlighted_words": ["find", "customer.customer_id", "sort"]
+    },
+    {
+      "full_query": "db.orders.find(\n  { status: \"delivered\", \"payment.status\": \"paid\" },\n  { customer: 1, payment: 1, ordered_at: 1, total: 1 }\n)",
+      "collections": ["orders"],
+      "highlighted_words": ["find", "payment.status", "status"]
+    }
+  ]
+}

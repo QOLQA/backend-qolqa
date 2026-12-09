@@ -95,6 +95,16 @@ class TestTemplateEntityCreate:
         assert entity.name == "E-commerce simple"
         assert entity.description == "Productos, clientes"
 
+    def test_stores_stripped_version_descriptions_and_queries(self):
+        """Validation uses the stripped copy, so that is what gets stored too."""
+        entity = create(
+            versions=[version("  project v1.0  ")],
+            queries=[query("  db.orders.find({})  ")],
+        )
+
+        assert entity.versions[0].description == "project v1.0"
+        assert entity.queries[0].full_query == "db.orders.find({})"
+
     def test_defaults_order_is_active_and_queries(self):
         entity = TemplateEntity.create(
             slug="blog-cms",

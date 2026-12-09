@@ -7,6 +7,7 @@ owns the version graph: a stored/JSON dict must become real dataclasses
 shape. ``from_dict`` is the seed entry point: the same JSON a maintainer edits
 must be validated by the domain model before anything is written.
 """
+import copy
 from datetime import UTC, datetime
 
 import pytest
@@ -231,6 +232,146 @@ class TestTemplateMapperFromDict:
     def test_rejects_a_template_without_versions(self):
         with pytest.raises(ValueError, match="At least one version is required"):
             TemplateMapper.from_dict({**RAW_TEMPLATE, "versions": []})
+
+
+@pytest.mark.unit
+class TestTemplateMapperFromDictMalformedSeed:
+    """A seed file is authored by hand: every break must fail with a clear path.
+
+    ``KeyError``/``TypeError`` escaping the graph codec are useless to whoever
+    fixes the JSON, so ``from_dict`` validates the raw structure first and
+    raises ``ValueError`` naming the missing field and where it lives.
+    """
+
+    def _message(self, raw) -> str:
+        with pytest.raises(ValueError) as excinfo:
+            TemplateMapper.from_dict(raw)
+        return str(excinfo.value)
+
+    def test_rejects_a_json_that_is_not_an_object(self):
+        assert "must be a JSON object" in self._message([RAW_TEMPLATE])
+
+    def test_missing_top_level_field_names_it(self):
+        raw = {key: value for key, value in RAW_TEMPLATE.items() if key != "description"}
+
+        message = self._message(raw)
+
+        assert "template" in message
+        assert "missing required field 'description'" in message
+
+    def test_missing_version_description_names_its_path(self):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        del raw["versions"][1]["description"]
+
+        assert "versions[1]: missing required field 'description'" in self._message(raw)
+
+    def test_version_without_submodels_still_maps(self):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        raw["versions"] = [{"description": "project v1.0"}]
+
+        assert TemplateMapper.from_dict(raw).versions[0].submodels == []
+
+    @pytest.mark.parametrize("field", ["id", "name", "type"])
+    def test_node_missing_a_field_names_its_path(self, field):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        del raw["versions"][0]["submodels"][0]["nodes"][1][field]
+
+        message = self._message(raw)
+
+        assert "versions[0].submodels[0].nodes[1]" in message
+        assert f"missing required field '{field}'" in message
+
+    def test_node_without_a_position_names_its_path(self):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        del raw["versions"][0]["submodels"][0]["nodes"][0]["position"]
+
+        assert (
+            "versions[0].submodels[0].nodes[0].position: must be an object with x and y"
+            in self._message(raw)
+        )
+
+    def test_position_without_a_coordinate_names_its_path(self):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        del raw["versions"][0]["submodels"][0]["nodes"][0]["position"]["y"]
+
+        assert (
+            "versions[0].submodels[0].nodes[0].position.y: must be a number"
+            in self._message(raw)
+        )
+
+    def test_column_missing_a_field_names_its_path(self):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        del raw["versions"][0]["submodels"][0]["nodes"][0]["cols"][0]["type"]
+
+        message = self._message(raw)
+
+        assert "versions[0].submodels[0].nodes[0].cols[0]" in message
+        assert "missing required field 'type'" in message
+
+    def test_nested_node_missing_a_field_names_its_path(self):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        del raw["versions"][0]["submodels"][0]["nodes"][1]["nested_nodes"][0]["id"]
+
+        message = self._message(raw)
+
+        assert "versions[0].submodels[0].nodes[1].nested_nodes[0]" in message
+        assert "missing required field 'id'" in message
+
+    def test_edge_missing_a_target_names_its_path(self):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        del raw["versions"][0]["submodels"][0]["edges"][0]["target"]
+
+        message = self._message(raw)
+
+        assert "versions[0].submodels[0].edges[0]" in message
+        assert "missing required field 'target'" in message
+
+    def test_query_missing_full_query_names_its_path(self):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        del raw["queries"][0]["full_query"]
+
+        assert "queries[0]: missing required field 'full_query'" in self._message(raw)
+
+    def test_query_collections_must_be_a_list(self):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        raw["queries"][0]["collections"] = "orders"
+
+        assert "queries[0].collections: must be a list" in self._message(raw)
+
+    def test_nodes_must_be_a_list(self):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        raw["versions"][0]["submodels"][0]["nodes"] = {"id": "node-1"}
+
+        assert (
+            "versions[0].submodels[0].nodes: must be a list"
+            in self._message(raw)
+        )
+
+    @pytest.mark.parametrize(
+        ("field", "value", "message"),
+        [
+            ("order", "1", "order: must be an integer"),
+            ("order", True, "order: must be an integer"),
+            ("is_active", "true", "is_active: must be true or false"),
+        ],
+    )
+    def test_rejects_wrongly_typed_metadata(self, field, value, message):
+        assert message in self._message({**RAW_TEMPLATE, field: value})
+
+    @pytest.mark.parametrize("field", ["slug", "name", "description"])
+    def test_rejects_a_non_string_scalar_field(self, field):
+        assert f"template: '{field}' must be a string" in self._message(
+            {**RAW_TEMPLATE, field: 5}
+        )
+
+    def test_rejects_a_non_string_node_field(self):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        raw["versions"][0]["submodels"][0]["nodes"][0]["id"] = 5
+
+        message = self._message(raw)
+
+        assert "versions[0].submodels[0].nodes[0]" in message
+        assert "'id' must be a string" in message
 
 
 @pytest.mark.unit

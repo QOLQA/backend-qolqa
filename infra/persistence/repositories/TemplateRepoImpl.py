@@ -31,7 +31,9 @@ class TemplateRepositoryImpl(ITemplateRepository):
         cursor = self.collection.aggregate(
             [
                 {'$match': {'is_active': True}},
-                {'$sort': {'order': 1}},
+                # ``order`` is not unique: the slug keeps the listing stable
+                # between runs instead of leaving ties to the server.
+                {'$sort': {'order': 1, 'slug': 1}},
                 {
                     '$project': {
                         '_id': 0,
@@ -50,6 +52,20 @@ class TemplateRepositoryImpl(ITemplateRepository):
     async def get_active_by_slug(self, slug: str) -> TemplateEntity | None:
         """Return the active template with ``slug`` (inactive ones are ignored)."""
         raw = await self.collection.find_one({'slug': slug, 'is_active': True})
+
+        if raw is None:
+            return None
+
+        return TemplateMapper.to_entity(raw)
+
+    async def get_by_slug(self, slug: str) -> TemplateEntity | None:
+        """Return the stored template with ``slug``, active or not.
+
+        The public API only reads active templates (``get_active_by_slug``); the
+        seed needs the inactive ones too to report create-vs-update under
+        ``--dry-run`` without guessing.
+        """
+        raw = await self.collection.find_one({'slug': slug})
 
         if raw is None:
             return None

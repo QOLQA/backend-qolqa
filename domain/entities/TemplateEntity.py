@@ -115,8 +115,23 @@ class TemplateEntity:
             slug=slug.strip(),
             name=name.strip(),
             description=description.strip(),
-            versions=list(versions),
-            queries=list(queries or []),
+            # Store the value that was validated: the stripped copy, exactly like
+            # slug/name/description, so a padded JSON never reaches MongoDB.
+            versions=[
+                TemplateVersion(
+                    description=version.description.strip(),
+                    submodels=version.submodels,
+                )
+                for version in versions
+            ],
+            queries=[
+                TemplateQuery(
+                    full_query=template_query.full_query.strip(),
+                    collections=template_query.collections,
+                    highlighted_words=template_query.highlighted_words,
+                )
+                for template_query in queries or []
+            ],
             order=order,
             is_active=is_active,
         )

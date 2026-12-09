@@ -24,6 +24,16 @@ class ITemplateRepository(ABC):
         ...
 
     @abstractmethod
+    async def get_by_slug(self, slug: str) -> TemplateEntity | None:
+        """Return the stored template with ``slug``, active or not.
+
+        The public API only reads active templates (``get_active_by_slug``); the
+        seed also needs the inactive ones to report create-vs-update under
+        ``--dry-run`` without guessing.
+        """
+        ...
+
+    @abstractmethod
     async def upsert_by_slug(self, entity: TemplateEntity) -> bool:
         """Insert or update the template identified by its slug.
 

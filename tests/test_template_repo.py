@@ -19,6 +19,7 @@ from domain.entities.TemplateEntity import (
     TemplateVersion,
 )
 from domain.entities.VersionEntity import Edge, Node, Position, Submodel
+from domain.repositories.template.repo import ITemplateRepository
 from infra.persistence.repositories import TemplateRepositoryImpl
 
 CREATED_AT = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
@@ -190,7 +191,8 @@ class TestTemplateRepositoryListActiveSummaries:
         pipeline = mock_collection.aggregate.call_args.args[0]
 
         assert pipeline[0] == {"$match": {"is_active": True}}
-        assert pipeline[1] == {"$sort": {"order": 1}}
+        # ``order`` alone is not unique: the slug keeps the listing deterministic.
+        assert pipeline[1] == {"$sort": {"order": 1, "slug": 1}}
 
         project = pipeline[2]["$project"]
         assert project["_id"] == 0
@@ -244,6 +246,47 @@ class TestTemplateRepositoryGetActiveBySlug:
         assert await repo.get_active_by_slug("ecommerce") is None
         # Inactive templates are filtered by the query itself, never in Python.
         mock_collection.find_one.assert_awaited_once_with({"slug": "ecommerce", "is_active": True})
+
+
+@pytest.mark.unit
+class TestTemplateRepositoryPort:
+    """The port owns every read the app needs, including the seed's."""
+
+    def test_declares_the_inactive_aware_read(self):
+        assert "get_by_slug" in ITemplateRepository.__abstractmethods__
+
+    def test_the_mongo_implementation_satisfies_the_port(self):
+        repo, _ = repo_for(AsyncMock())
+
+        assert isinstance(repo, ITemplateRepository)
+
+
+@pytest.mark.unit
+class TestTemplateRepositoryGetBySlug:
+    """The seed reports create-vs-update from the stored document, active or not."""
+
+    @pytest.mark.asyncio
+    async def test_returns_the_template_even_when_it_is_inactive(self):
+        mock_collection = AsyncMock()
+        mock_collection.find_one = AsyncMock(return_value=raw_template(is_active=False))
+
+        repo, _ = repo_for(mock_collection)
+
+        entity = await repo.get_by_slug("ecommerce")
+
+        mock_collection.find_one.assert_awaited_once_with({"slug": "ecommerce"})
+        assert entity is not None
+        assert entity.slug == "ecommerce"
+        assert entity.is_active is False
+
+    @pytest.mark.asyncio
+    async def test_returns_none_for_a_missing_slug(self):
+        mock_collection = AsyncMock()
+        mock_collection.find_one = AsyncMock(return_value=None)
+
+        repo, _ = repo_for(mock_collection)
+
+        assert await repo.get_by_slug("ecommerce") is None
 
 
 @pytest.mark.unit

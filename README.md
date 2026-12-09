@@ -87,6 +87,7 @@ infra/
 
 config/               → Settings, environment, database connection
 scripts/              → Standalone maintenance/migration scripts
+seeds/                → Template JSON seeds and the idempotent seed script
 tests/                → Unit and integration tests (mirror source tree)
 ```
 
@@ -189,6 +190,69 @@ Once the server is running, interactive API documentation is available:
 
 ---
 
+## 🧩 Project Templates
+
+A template is a curated starting point for a project: **two contrasting versions**
+(v1.0 normalized/referenced, v2.0 embedded/denormalized) plus the queries that make
+the difference visible in the comparison metrics. Templates are global — no owner —
+and live in the `templates` collection, identified publicly by their `slug`.
+
+### Where the templates live
+
+One JSON file per template in [`seeds/templates/`](seeds/templates), named after its
+slug: `ecommerce.json` → `ecommerce`. The seed validates every file with the domain
+`TemplateEntity` rules before touching the database, then upserts each template by
+`slug`.
+
+```json
+{
+  "slug": "ecommerce",
+  "name": "E-commerce simple",
+  "description": "Productos, clientes, pedidos y pagos",
+  "order": 1,
+  "is_active": true,
+  "versions": [
+    { "description": "project v1.0", "submodels": [{ "nodes": [], "edges": [] }] },
+    { "description": "project v2.0", "submodels": [{ "nodes": [], "edges": [] }] }
+  ],
+  "queries": [
+    { "full_query": "db.orders.find({})", "collections": ["orders"], "highlighted_words": ["orders"] }
+  ]
+}
+```
+
+| Field | Rule |
+| ----- | ---- |
+| `slug` | `^[a-z0-9-]+$`, unique and immutable; must match the file name |
+| `name` / `description` | Non-empty |
+| `order` | Position in the listing (active templates are sorted by it) |
+| `is_active` | `false` hides the template without deleting it |
+| `versions[].description` | `<base> vX.Y` — the frontend parses it to number new versions |
+| `versions[].submodels` | Same `nodes` / `edges` graph as a saved version (no `_id`, no `solution_id`) |
+| `queries[]` | Same shape as a saved query: `full_query`, `collections`, `highlighted_words` |
+
+### Running the seed
+
+```bash
+python -m seeds.seed_templates --dry-run   # print what would be created/updated
+python -m seeds.seed_templates             # write the changes
+```
+
+The seed is **idempotent**: it upserts by slug, so running it N times leaves the same
+templates with no duplicates (`updated_at` is refreshed, `created_at` is kept). If any
+file is invalid, the whole run aborts before a single write and the error names the
+file and the field at fault. The script closes the database connection before exiting
+and prints a summary of created/updated templates.
+
+**Deactivating without deleting:** set `"is_active": false` in the template JSON and
+run the seed again. The document stays in the collection but disappears from the
+public listing.
+
+Because it is idempotent and validates before writing, the seed can also run as a
+deploy step once the database is reachable (the Docker image ships `seeds/`).
+
+---
+
 ## 🛠️ Tech Stack
 
 | Technology             | Purpose                            |
@@ -267,6 +331,9 @@ backend-qolqa/
 │   ├── sql.py              # Scaffold SQLAlchemy (not functional)
 │   └── rate_limiter.py     # SlowAPI limiter config
 ├── scripts/                # Standalone maintenance/migration scripts (--dry-run support)
+├── seeds/                  # Template seed data and seed script
+│   ├── templates/          # One JSON per template, named after its slug
+│   └── seed_templates.py   # python -m seeds.seed_templates [--dry-run]
 ├── tests/                  # Test suite (mirrors source tree)
 ├── main.py                 # Application entry point (composition root)
 ├── requirements.txt        # Python dependencies
