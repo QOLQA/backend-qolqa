@@ -2,8 +2,12 @@ from datetime import UTC, datetime
 
 from application.dtos.solution.SolutionRequest import SolutionCreateRequest
 from domain.entities.SolutionEntity import SolutionEntity
+from domain.entities.SolutionPreview import SolutionPreview
 from domain.entities.VersionEntity import VersionEntity
-from infra.presentation.dtos.solution.response import SolutionResponse
+from infra.presentation.dtos.solution.response import (
+    SolutionPreviewResponse,
+    SolutionResponse,
+)
 from infra.presentation.dtos.version.response import VersionResponse
 
 
@@ -27,6 +31,8 @@ class SolutionMapper:
             src_img=raw.get('src_img', ''),
             last_updated_at=raw.get('last_updated_at'),
             versions=versions or [],
+            # A missing or malformed stored preview must not break the list
+            preview=SolutionPreview.from_dict(raw.get('preview')),
         )
 
     @staticmethod
@@ -60,6 +66,11 @@ class SolutionMapper:
             src_img=entity.src_img,
             last_updated_at=entity.last_updated_at,
             versions=version_responses,
+            preview=(
+                SolutionPreviewResponse.model_validate(entity.preview.to_dict())
+                if entity.preview is not None
+                else None
+            ),
         )
 
     @staticmethod
@@ -71,4 +82,5 @@ class SolutionMapper:
             'last_version_saved': entity.last_version_saved,
             'src_img': entity.src_img,
             'last_updated_at': datetime.now(UTC),
+            'preview': entity.preview.to_dict() if entity.preview is not None else None,
         }

@@ -12,6 +12,10 @@ async def delete_version(
 
     OWNERSHIP CHECK: raises Forbidden (mapped to 403) when the solution the
     version belongs to is not owned by the current user.
+
+    When the deleted version was the solution's last saved one, the solution
+    is repointed to the first remaining version (and its preview refreshed),
+    so reopening the project never targets a version that no longer exists.
     """
     entity = await repository.get_by_id(version_id)
 
@@ -19,3 +23,13 @@ async def delete_version(
     solution.assert_owned_by(current_user_id)
 
     await repository.delete(version_id)
+
+    if solution.last_version_saved != version_id:
+        return
+
+    remaining = await repository.get_by_solution_id(solution.id)
+    if remaining:
+        solution.record_saved_version(remaining[0])
+    else:
+        solution.clear_saved_version()
+    await solution_repository.save(solution)

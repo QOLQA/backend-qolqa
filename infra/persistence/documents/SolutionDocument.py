@@ -31,3 +31,5 @@ class SolutionDocument(MongoBaseModel):
     src_img: str = Field(default="", max_length=500)
     last_updated_at: datetime | None = None
     versions: list[EmbeddedVersion] = Field(default=[])
+    # SolutionPreview.to_dict() of the last saved version
+    preview: dict | None = None

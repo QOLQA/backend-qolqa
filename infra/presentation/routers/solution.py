@@ -1,6 +1,5 @@
 import logging
 import pprint
-from datetime import UTC, datetime
 
 from fastapi import APIRouter, Request, status
 
@@ -15,6 +14,7 @@ from application.use_cases.solution.GetAllSolutionsForUser import (
     get_all_solutions_for_user,
 )
 from application.use_cases.solution.GetSolutionById import get_solution_by_id
+from application.use_cases.solution.RecordSavedVersion import record_saved_version
 from application.use_cases.solution.UpdateSolution import update_solution
 from application.use_cases.version.CreateVersion import create_version
 from application.use_cases.version.UpdateVersion import update_version
@@ -102,10 +102,8 @@ async def create_solution_endpoint(
             )
         )
 
-    # 3. Point last_version_saved at the first default version ("project v1.0")
-    entity.last_version_saved = default_versions[0].id
-    entity.last_updated_at = datetime.now(UTC)
-    updated_entity = await solution_repository.save(entity)
+    # 3. Point last_version_saved (and the preview) at "project v1.0"
+    updated_entity = await record_saved_version(solution_repository, entity, default_versions[0])
 
     logger.info("=" * 60)
     logger.info(">>>>>>>>>>>>> SOLUTION CREATED (clean arch):")
@@ -230,11 +228,8 @@ async def create_version_for_solution_endpoint(
         version_repository, solution_repository, command
     )
 
-    # Update last_version_saved in the solution. ISolutionRepository exposes
-    # save() only (no update()), so persist the mutated entity exactly like the
-    # sibling update_solution_version_endpoint does.
-    solution_entity.update_last_version(version_entity.id)
-    await solution_repository.save(solution_entity)
+    # The new (or duplicated) version becomes the last saved one, with its preview
+    await record_saved_version(solution_repository, solution_entity, version_entity)
 
     log_resource_operation(
         action="version.create",
@@ -266,15 +261,12 @@ async def update_solution_version_endpoint(
     if solution_entity.user_id != str(current_user.id):
         raise Forbidden(msg="Not authorized to modify this solution")
 
-    # Update last_version_saved field in the solution
-    solution_entity.last_version_saved = version_id
-    solution_entity.last_updated_at = datetime.now(UTC)
-    await solution_repository.save(solution_entity)
-
-    # Update the version
+    # Update the version first: the solution only points at it once it is saved
     version_entity = await update_version(
         version_repository, solution_repository, version_id, version_update, str(current_user.id)
     )
+    if version_entity.solution_id == solution_id:
+        await record_saved_version(solution_repository, solution_entity, version_entity)
 
     log_resource_operation(
         action="version.update",

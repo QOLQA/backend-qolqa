@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
+from domain.entities.SolutionPreview import SolutionPreview
 from domain.entities.VersionEntity import VersionEntity
 from domain.errors import Forbidden
 
@@ -17,6 +18,8 @@ class SolutionEntity:
     src_img: str = ""
     last_updated_at: datetime | None = None
     versions: list[VersionEntity] = field(default_factory=list)
+    # Thumbnail data of the last saved version; None until a version is saved.
+    preview: SolutionPreview | None = None
 
     # ------------------------------------------------------------------ #
     # Factory Methods
@@ -78,6 +81,20 @@ class SolutionEntity:
         if not version_name:
             raise ValueError("Version name cannot be empty")
         self.last_version_saved = version_name[:100]
+        self.last_updated_at = datetime.now(UTC)
+
+    def record_saved_version(self, version: VersionEntity) -> None:
+        """Mark ``version`` as the last saved one and refresh the preview from it."""
+        if version.solution_id != self.id:
+            raise ValueError("Version solution_id must match this solution's ID")
+        self.last_version_saved = version.id[:100]
+        self.preview = SolutionPreview.from_submodels(version.submodels)
+        self.last_updated_at = datetime.now(UTC)
+
+    def clear_saved_version(self) -> None:
+        """Forget the last saved version when the solution has none left."""
+        self.last_version_saved = "unknown"
+        self.preview = None
         self.last_updated_at = datetime.now(UTC)
 
     def add_version(self, version: VersionEntity) -> None:
