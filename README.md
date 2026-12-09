@@ -298,7 +298,18 @@ project:
   "src_img": "",
   "last_updated_at": "2026-01-15T10:00:00Z",
   "versions": [],
-  "preview": { "nodes": [], "edges": [], "total_nodes": 6 },
+  "preview": {
+    "nodes": [
+      { "id": "orders", "x": 120.0, "y": 80.0, "submodel": 0, "cols": 5, "nested_rows": 9 },
+      { "id": "customers", "x": 420.0, "y": 80.0, "submodel": 0, "cols": 4, "nested_rows": 0 },
+      { "id": "payments", "x": 420.0, "y": 260.0, "submodel": 0, "cols": 3, "nested_rows": 0 }
+    ],
+    "edges": [
+      { "source": "orders", "target": "customers" },
+      { "source": "orders", "target": "payments" }
+    ],
+    "total_nodes": 3
+  },
   "versions_count": 2,
   "queries_count": 6
 }
@@ -306,10 +317,14 @@ project:
 
 `versions_count` and `queries_count` are only present when a template was cloned;
 without one the body is the same one the API returned before templates existed.
+`preview` is the thumbnail of the **last** cloned version (v2.0, the embedded one):
+`nodes` lists one entry per table of that version, so `total_nodes` matches it — it
+exceeds `len(nodes)` only when the version has more than the 100-node preview cap.
 
 | Case | Status | Body |
 | ---- | ------ | ---- |
 | `name` empty | 422 | FastAPI validation body (the `name` field) |
+| `template` longer than 100 characters | 422 | FastAPI validation body (the `template` field) |
 | `template` with an invalid format | 422 | `{ "detail": "El formato de la plantilla no es válido (debe cumplir ^[a-z0-9-]+$)" }` |
 | Template missing or inactive | 404 | `{ "detail": "Plantilla no encontrada" }` |
 | Failure while cloning | 500 | no partial data (see below) |

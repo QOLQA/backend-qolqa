@@ -10,7 +10,9 @@ class SolutionCreateRequest(BaseModel):
     src_img: str = Field(default="", max_length=500)
     # S4: optional template slug to clone into the new project. Absent, null or
     # blank keeps the pre-templates behavior (two empty default versions).
-    template: str | None = None
+    # Bounded like its siblings (last_version_saved, version solution_id): a
+    # longer value is a transport error (422), not a domain lookup.
+    template: str | None = Field(default=None, max_length=100)
 
     @field_validator('name')
     @classmethod

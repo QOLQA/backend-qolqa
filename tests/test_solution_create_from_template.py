@@ -21,6 +21,8 @@ Repositories are mocked at the repository level (class methods patched with
 ``AsyncMock``), never at the Motor level, per the project testing conventions.
 """
 
+import asyncio
+import logging
 from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -52,6 +54,8 @@ from domain.entities.VersionEntity import (
 from domain.errors import InvalidTemplateSlug, Missing
 
 OWNER_ID = str(ObjectId())
+
+USE_CASE_LOGGER = "application.use_cases.solution.CreateSolution"
 
 SOLUTION_REPO = "infra.persistence.repositories.SolutionRepositoryImpl"
 VERSION_REPO = "infra.persistence.repositories.VersionRepositoryImpl"
@@ -417,6 +421,40 @@ class TestCreateSolutionFromTemplate:
         mocks.delete_solution.assert_awaited_once()
 
     @pytest.mark.asyncio
+    async def test_template_longer_than_100_characters_is_422(
+        self, authenticated_client, mock_user
+    ):
+        too_long = "a" * 101
+
+        with patched_repositories(str(mock_user.id), make_template()) as mocks:
+            response = await authenticated_client.post(
+                "/solutions", json={"name": "Mi tienda", "template": too_long}
+            )
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+        assert any(
+            error["loc"][-1] == "template" for error in response.json()["detail"]
+        )
+        # Rejected at the transport boundary: nothing is read or written.
+        mocks.get_template.assert_not_awaited()
+        mocks.save_solution.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_template_of_exactly_100_characters_passes_validation(
+        self, authenticated_client, mock_user
+    ):
+        limit_slug = "a" * 100
+
+        with patched_repositories(str(mock_user.id), None) as mocks:
+            response = await authenticated_client.post(
+                "/solutions", json={"name": "Mi tienda", "template": limit_slug}
+            )
+
+        # Accepted by the DTO: it reaches the repository and comes back as 404.
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        mocks.get_template.assert_awaited_once_with(limit_slug)
+
+    @pytest.mark.asyncio
     async def test_anonymous_request_is_rejected(self, async_client):
         with patched_repositories(OWNER_ID, make_template()) as mocks:
             response = await async_client.post(
@@ -515,6 +553,101 @@ class TestCreateSolutionUseCaseTemplateClone:
         repos.query.delete_by_solution_id.assert_awaited_once()
         repos.version.delete_by_solution_id.assert_awaited_once()
         repos.solution.delete.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_trailing_newline_slug_is_rejected_at_the_use_case_boundary(self):
+        """``re.match('^[a-z0-9-]+$', 'ecommerce\\n')`` matches: the pattern must be
+        anchored at the end too, so the use case cannot be reached with a padded
+        slug by any caller that skips the HTTP validator.
+        """
+        repos = fake_repositories()
+        repos.template.get_active_by_slug.return_value = make_template()
+
+        with pytest.raises(InvalidTemplateSlug):
+            await run_use_case(repos, _command(template="ecommerce\n"))
+
+        repos.template.get_active_by_slug.assert_not_awaited()
+        repos.solution.save.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_cancellation_during_the_clone_still_compensates(self):
+        """R3/R4: ``CancelledError`` is a ``BaseException`` — the rollback must
+        run anyway, or a cancelled request leaves an orphan project behind."""
+        repos = fake_repositories()
+        repos.template.get_active_by_slug.return_value = make_template()
+        repos.query.save.side_effect = asyncio.CancelledError()
+
+        with pytest.raises(asyncio.CancelledError):
+            await run_use_case(repos, _command())
+
+        solution_id = repos.solution.save.await_args_list[0].args[0].id
+        repos.query.delete_by_solution_id.assert_awaited_once_with(solution_id)
+        repos.version.delete_by_solution_id.assert_awaited_once_with(solution_id)
+        repos.solution.delete.assert_awaited_once_with(solution_id)
+
+    @pytest.mark.asyncio
+    async def test_a_cancelled_task_cleans_up_before_it_finishes(self):
+        """The cleanup is shielded: a real task cancellation cannot abort it."""
+        repos = fake_repositories()
+        repos.template.get_active_by_slug.return_value = make_template()
+        clone_started = asyncio.Event()
+        never_set = asyncio.Event()
+
+        async def blocked_save(_entity):
+            clone_started.set()
+            await never_set.wait()
+
+        repos.query.save.side_effect = blocked_save
+        task = asyncio.ensure_future(run_use_case(repos, _command()))
+        await clone_started.wait()
+        task.cancel()
+
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        repos.query.delete_by_solution_id.assert_awaited_once()
+        repos.version.delete_by_solution_id.assert_awaited_once()
+        repos.solution.delete.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_an_ambiguous_insert_failure_is_compensated_by_generated_id(self):
+        """The write may have persisted even though the re-fetch failed (the real
+        repository upserts then re-reads), so the insert is inside the compensated
+        region and the id is generated before it."""
+        repos = fake_repositories()
+        repos.solution.save.side_effect = RuntimeError("re-fetch failed")
+
+        with pytest.raises(RuntimeError, match="re-fetch failed"):
+            await run_use_case(repos, _command(template=None))
+
+        attempted_id = repos.solution.save.await_args.args[0].id
+        assert ObjectId.is_valid(attempted_id)
+        repos.query.delete_by_solution_id.assert_awaited_once_with(attempted_id)
+        repos.version.delete_by_solution_id.assert_awaited_once_with(attempted_id)
+        repos.solution.delete.assert_awaited_once_with(attempted_id)
+
+    @pytest.mark.asyncio
+    async def test_a_compensation_logs_one_warning_with_id_counts_and_error_type(
+        self, caplog
+    ):
+        repos = fake_repositories()
+        repos.template.get_active_by_slug.return_value = make_template()
+        repos.query.save.side_effect = RuntimeError("boom")
+
+        with caplog.at_level(
+            logging.WARNING, logger=USE_CASE_LOGGER
+        ), pytest.raises(RuntimeError, match="boom"):
+            await run_use_case(repos, _command())
+
+        warnings = [
+            record for record in caplog.records if record.levelno == logging.WARNING
+        ]
+        assert len(warnings) == 1
+        message = warnings[0].getMessage()
+        solution_id = repos.solution.save.await_args_list[0].args[0].id
+        assert solution_id in message
+        assert "RuntimeError" in message
+        assert "3/3" in message
 
     @pytest.mark.asyncio
     async def test_a_failing_compensation_is_logged_and_the_original_error_surfaces(self, caplog):

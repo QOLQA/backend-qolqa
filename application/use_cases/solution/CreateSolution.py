@@ -13,13 +13,17 @@ this use case, audits and maps the result:
 5. insert one query per template query;
 6. point ``last_version_saved`` at the version the project must open on and
    refresh the preview with the same use case that runs when saving a version;
-7. if any step after the insert fails, delete the queries, the versions and the
-   solution (S5 compensation), then re-raise so the caller still gets a 500
-   without partial data.
+7. if any step from the insert onwards fails — including an ambiguous insert
+   failure and an ``asyncio.CancelledError`` interruption — delete the queries,
+   the versions and the solution (S5 compensation), then re-raise the original
+   error so the caller still gets a 500 without partial data. The solution id is
+   generated before the insert, which is what lets the rollback find a row that
+   may have been written even though the call raised.
 
 The template document is only ever read: the project owns its own rows and its
 own copy of the diagram (S4.8).
 """
+import asyncio
 import copy
 import logging
 
@@ -66,9 +70,15 @@ async def create_solution(
         else None
     )
 
-    solution = await repository.save(_new_solution(command))
+    solution = _new_solution(command)
 
     try:
+        # The insert is inside the compensated region: the real repository
+        # upserts and then re-fetches, so an ambiguous failure may have
+        # persisted the row. The id is generated before the save, which is what
+        # lets the rollback find it.
+        solution = await repository.save(solution)
+
         versions = (
             await _clone_versions(
                 version_repository, repository, template, solution, command.user_id
@@ -89,8 +99,22 @@ async def create_solution(
         # while the legacy path keeps opening "project v1.0".
         target = versions[-1] if template is not None else versions[0]
         solution = await record_saved_version(repository, solution, target)
-    except Exception:  # S5: any failed step must trigger the rollback
-        await _rollback(repository, version_repository, query_repository, solution.id)
+    except asyncio.CancelledError as exc:
+        # A cancelled request must not leave a half-built project: the cleanup
+        # runs shielded so the cancellation already in flight cannot abort it,
+        # and the cancellation is then re-raised untouched.
+        await asyncio.shield(
+            _compensate(
+                repository, version_repository, query_repository, solution.id, exc
+            )
+        )
+        raise
+    except BaseException as exc:
+        # Anything else (including KeyboardInterrupt/SystemExit) still cleans up
+        # before propagating: only the cleanup runs, the error keeps its meaning.
+        await _compensate(
+            repository, version_repository, query_repository, solution.id, exc
+        )
         raise
 
     return CreateSolutionResult(
@@ -107,20 +131,23 @@ async def create_solution(
 def _requested_template(template: str | None) -> str | None:
     """Return the slug to clone, or ``None`` for the legacy creation path.
 
-    S4: absent, null, empty or blank means "no template".
+    S4: absent, null, empty or blank means "no template". A non-blank value is
+    validated exactly as received: the transport layer is what trims user input,
+    so this boundary never silently rewrites the public identifier it looks up.
     """
-    if template is None:
+    if template is None or not template.strip():
         return None
 
-    slug = template.strip()
-    return slug or None
+    return template
 
 
 async def _load_active_template(
     template_repository: ITemplateRepository, slug: str
 ) -> TemplateEntity:
     """S4.1/S4.2: validate the format, then read the active template."""
-    if not SLUG_PATTERN.match(slug):
+    # ``fullmatch`` (not ``match``): the pattern must be anchored at the end too,
+    # because ``$`` also matches before a trailing newline.
+    if not SLUG_PATTERN.fullmatch(slug):
         raise InvalidTemplateSlug()
 
     template = await template_repository.get_active_by_slug(slug)
@@ -226,29 +253,46 @@ async def _clone_queries(
 # --------------------------------------------------------------------------- #
 # Compensation (S5, option B)
 # --------------------------------------------------------------------------- #
-async def _rollback(
+async def _compensate(
     repository: ISolutionRepository,
     version_repository: IVersionRepository,
     query_repository: IQueryRepository,
     solution_id: str,
+    error: BaseException,
 ) -> None:
     """Delete everything created for ``solution_id`` after a failed creation.
 
     Children first. Every deletion is attempted on its own, so one failing
-    cleanup never leaves the remaining rows orphaned; failures are logged and
-    the caller re-raises the original error, which is what the client sees.
+    cleanup never leaves the remaining rows orphaned: failures keep the full
+    traceback (``logger.exception``) and a single warning line records the
+    compensation itself (solution id, cleanups completed and the original error
+    type). The caller always re-raises ``error``.
     """
     cleanups = (
         ('queries', query_repository.delete_by_solution_id),
         ('versions', version_repository.delete_by_solution_id),
         ('solution', repository.delete),
     )
+    done: list[str] = []
+    failed: list[str] = []
     for label, delete in cleanups:
         try:
             await delete(solution_id)
         except Exception:  # cleanup must never mask the original failure
+            failed.append(label)
             logger.exception(
                 'Create-solution compensation failed to delete the %s of solution %s',
                 label,
                 solution_id,
             )
+        else:
+            done.append(label)
+
+    logger.warning(
+        'Create-solution compensation for solution %s after %s: %d/%d cleanups done%s',
+        solution_id,
+        type(error).__name__,
+        len(done),
+        len(cleanups),
+        f' (failed: {", ".join(failed)})' if failed else '',
+    )
