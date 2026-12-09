@@ -1,0 +1,263 @@
+{
+  "slug": "restaurant",
+  "name": "Restaurante",
+  "description": "Menú, mesas, pedidos y clientes",
+  "order": 4,
+  "is_active": true,
+  "versions": [
+    {
+      "description": "project v1.0",
+      "submodels": [
+        {
+          "nodes": [
+            {
+              "id": "v1-customers",
+              "name": "customers",
+              "type": "entity",
+              "position": { "x": 80, "y": 60 },
+              "cols": [
+                { "id": "v1-customers-id", "name": "id", "type": "PK" },
+                { "id": "v1-customers-full-name", "name": "full_name", "type": "string" },
+                { "id": "v1-customers-phone", "name": "phone", "type": "string" },
+                { "id": "v1-customers-email", "name": "email", "type": "string" },
+                { "id": "v1-customers-created-at", "name": "created_at", "type": "datetime" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-orders",
+              "name": "orders",
+              "type": "entity",
+              "position": { "x": 420, "y": 60 },
+              "cols": [
+                { "id": "v1-orders-id", "name": "id", "type": "PK" },
+                { "id": "v1-orders-customer-id", "name": "customer_id", "type": "ref" },
+                { "id": "v1-orders-table-id", "name": "table_id", "type": "ref" },
+                { "id": "v1-orders-status", "name": "status", "type": "string" },
+                { "id": "v1-orders-ordered-at", "name": "ordered_at", "type": "datetime" },
+                { "id": "v1-orders-total", "name": "total", "type": "decimal" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-order-items",
+              "name": "order_items",
+              "type": "entity",
+              "position": { "x": 760, "y": 60 },
+              "cols": [
+                { "id": "v1-order-items-id", "name": "id", "type": "PK" },
+                { "id": "v1-order-items-order-id", "name": "order_id", "type": "ref" },
+                { "id": "v1-order-items-dish-id", "name": "dish_id", "type": "ref" },
+                { "id": "v1-order-items-quantity", "name": "quantity", "type": "int" },
+                { "id": "v1-order-items-unit-price", "name": "unit_price", "type": "decimal" },
+                { "id": "v1-order-items-line-total", "name": "line_total", "type": "decimal" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-tables",
+              "name": "tables",
+              "type": "entity",
+              "position": { "x": 80, "y": 400 },
+              "cols": [
+                { "id": "v1-tables-id", "name": "id", "type": "PK" },
+                { "id": "v1-tables-number", "name": "number", "type": "int" },
+                { "id": "v1-tables-capacity", "name": "capacity", "type": "int" },
+                { "id": "v1-tables-zone", "name": "zone", "type": "string" },
+                { "id": "v1-tables-status", "name": "status", "type": "string" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-dishes",
+              "name": "dishes",
+              "type": "entity",
+              "position": { "x": 420, "y": 400 },
+              "cols": [
+                { "id": "v1-dishes-id", "name": "id", "type": "PK" },
+                { "id": "v1-dishes-name", "name": "name", "type": "string" },
+                { "id": "v1-dishes-category", "name": "category", "type": "string" },
+                { "id": "v1-dishes-price", "name": "price", "type": "decimal" },
+                { "id": "v1-dishes-status", "name": "status", "type": "string" }
+              ],
+              "nested_nodes": []
+            }
+          ],
+          "edges": [
+            {
+              "id": "v1-edge-customers-orders",
+              "source": "v1-customers",
+              "target": "v1-orders",
+              "cardinality": "1 ... N"
+            },
+            {
+              "id": "v1-edge-tables-orders",
+              "source": "v1-tables",
+              "target": "v1-orders",
+              "cardinality": "1 ... N"
+            },
+            {
+              "id": "v1-edge-orders-order-items",
+              "source": "v1-orders",
+              "target": "v1-order-items",
+              "cardinality": "1 ... N"
+            },
+            {
+              "id": "v1-edge-dishes-order-items",
+              "source": "v1-dishes",
+              "target": "v1-order-items",
+              "cardinality": "1 ... N"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "description": "project v2.0",
+      "submodels": [
+        {
+          "nodes": [
+            {
+              "id": "v2-orders",
+              "name": "orders",
+              "type": "entity",
+              "position": { "x": 80, "y": 60 },
+              "cols": [
+                { "id": "v2-orders-id", "name": "id", "type": "PK" },
+                { "id": "v2-orders-status", "name": "status", "type": "string" },
+                { "id": "v2-orders-ordered-at", "name": "ordered_at", "type": "datetime" },
+                { "id": "v2-orders-total", "name": "total", "type": "decimal" }
+              ],
+              "nested_nodes": [
+                {
+                  "id": "v2-orders-customer",
+                  "name": "customer",
+                  "cols": [
+                    { "id": "v2-orders-customer-customer-id", "name": "customer_id", "type": "ref" },
+                    { "id": "v2-orders-customer-full-name", "name": "full_name", "type": "string" },
+                    { "id": "v2-orders-customer-phone", "name": "phone", "type": "string" },
+                    { "id": "v2-orders-customer-email", "name": "email", "type": "string" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... 1"
+                },
+                {
+                  "id": "v2-orders-table",
+                  "name": "table",
+                  "cols": [
+                    { "id": "v2-orders-table-table-id", "name": "table_id", "type": "ref" },
+                    { "id": "v2-orders-table-number", "name": "number", "type": "int" },
+                    { "id": "v2-orders-table-capacity", "name": "capacity", "type": "int" },
+                    { "id": "v2-orders-table-zone", "name": "zone", "type": "string" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... 1"
+                },
+                {
+                  "id": "v2-orders-items",
+                  "name": "items",
+                  "cols": [
+                    { "id": "v2-orders-items-dish-id", "name": "dish_id", "type": "ref" },
+                    { "id": "v2-orders-items-dish-name", "name": "dish_name", "type": "string" },
+                    { "id": "v2-orders-items-category", "name": "category", "type": "string" },
+                    { "id": "v2-orders-items-unit-price", "name": "unit_price", "type": "decimal" },
+                    { "id": "v2-orders-items-quantity", "name": "quantity", "type": "int" },
+                    { "id": "v2-orders-items-line-total", "name": "line_total", "type": "decimal" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... N"
+                }
+              ]
+            },
+            {
+              "id": "v2-dishes",
+              "name": "dishes",
+              "type": "entity",
+              "position": { "x": 620, "y": 60 },
+              "cols": [
+                { "id": "v2-dishes-id", "name": "id", "type": "PK" },
+                { "id": "v2-dishes-name", "name": "name", "type": "string" },
+                { "id": "v2-dishes-category", "name": "category", "type": "string" },
+                { "id": "v2-dishes-price", "name": "price", "type": "decimal" },
+                { "id": "v2-dishes-status", "name": "status", "type": "string" }
+              ],
+              "nested_nodes": [
+                {
+                  "id": "v2-dishes-recent-sales",
+                  "name": "recent_sales",
+                  "cols": [
+                    { "id": "v2-dishes-recent-sales-order-id", "name": "order_id", "type": "ref" },
+                    { "id": "v2-dishes-recent-sales-ordered-at", "name": "ordered_at", "type": "datetime" },
+                    { "id": "v2-dishes-recent-sales-quantity", "name": "quantity", "type": "int" },
+                    { "id": "v2-dishes-recent-sales-line-total", "name": "line_total", "type": "decimal" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... N"
+                }
+              ]
+            },
+            {
+              "id": "v2-customers",
+              "name": "customers",
+              "type": "entity",
+              "position": { "x": 620, "y": 420 },
+              "cols": [
+                { "id": "v2-customers-id", "name": "id", "type": "PK" },
+                { "id": "v2-customers-full-name", "name": "full_name", "type": "string" },
+                { "id": "v2-customers-phone", "name": "phone", "type": "string" },
+                { "id": "v2-customers-email", "name": "email", "type": "string" }
+              ],
+              "nested_nodes": [
+                {
+                  "id": "v2-customers-last-orders",
+                  "name": "last_orders",
+                  "cols": [
+                    { "id": "v2-customers-last-orders-order-id", "name": "order_id", "type": "ref" },
+                    { "id": "v2-customers-last-orders-ordered-at", "name": "ordered_at", "type": "datetime" },
+                    { "id": "v2-customers-last-orders-total", "name": "total", "type": "decimal" },
+                    { "id": "v2-customers-last-orders-status", "name": "status", "type": "string" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... N"
+                }
+              ]
+            }
+          ],
+          "edges": []
+        }
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "full_query": "db.order_items.aggregate([\n  {\n    $lookup: {\n      from: \"dishes\",\n      localField: \"dish_id\",\n      foreignField: \"_id\",\n      as: \"dish\"\n    }\n  },\n  { $unwind: \"$dish\" },\n  {\n    $group: {\n      _id: \"$dish.category\",\n      units: { $sum: \"$quantity\" },\n      revenue: { $sum: \"$line_total\" }\n    }\n  },\n  { $sort: { revenue: -1 } }\n])",
+      "collections": ["order_items", "dishes"],
+      "highlighted_words": ["$lookup", "$unwind", "$group", "$sort"]
+    },
+    {
+      "full_query": "db.orders.aggregate([\n  { $match: { status: \"open\" } },\n  {\n    $lookup: {\n      from: \"tables\",\n      localField: \"table_id\",\n      foreignField: \"_id\",\n      as: \"table\"\n    }\n  },\n  {\n    $lookup: {\n      from: \"customers\",\n      localField: \"customer_id\",\n      foreignField: \"_id\",\n      as: \"customer\"\n    }\n  },\n  { $unwind: \"$table\" },\n  { $unwind: \"$customer\" },\n  { $sort: { ordered_at: 1 } }\n])",
+      "collections": ["orders", "tables", "customers"],
+      "highlighted_words": ["$lookup", "$unwind", "ordered_at"]
+    },
+    {
+      "full_query": "db.dishes.updateOne(\n  { name: \"Lomo saltado\" },\n  { $set: { price: 32.9 } }\n)",
+      "collections": ["dishes"],
+      "highlighted_words": ["updateOne", "dishes", "price"]
+    },
+    {
+      "full_query": "db.orders.findOne(\n  { _id: ObjectId(\"6504d4e5f60718293001\") },\n  { status: 1, table: 1, customer: 1, items: 1, total: 1 }\n)",
+      "collections": ["orders"],
+      "highlighted_words": ["findOne", "orders", "items"]
+    },
+    {
+      "full_query": "db.orders.find(\n  { status: \"open\", \"items.category\": \"postres\" },\n  { \"table.number\": 1, items: 1 }\n).sort({ ordered_at: 1 })",
+      "collections": ["orders"],
+      "highlighted_words": ["find", "items.category", "table.number"]
+    },
+    {
+      "full_query": "db.customers.findOne(\n  { phone: \"+51 987 654 321\" },\n  { full_name: 1, email: 1, last_orders: 1 }\n)",
+      "collections": ["customers"],
+      "highlighted_words": ["findOne", "customers", "last_orders"]
+    }
+  ]
+}

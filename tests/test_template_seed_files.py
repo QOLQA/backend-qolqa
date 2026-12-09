@@ -172,3 +172,209 @@ class TestEcommerceTemplate:
 
         assert len(orders_only) == 3, 'v2-favouring reads must stay inside orders'
         assert len(other_collections) == 3, 'v1-favouring queries must touch separate collections'
+
+
+@pytest.mark.unit
+class TestTravelAgencyTemplate:
+    """The travel-agency content required by S7."""
+
+    @pytest.fixture
+    def entity(self) -> TemplateEntity:
+        return load_template(SEEDS_DIR / 'travel-agency.json')
+
+    def test_has_the_spec_metadata(self, entity):
+        assert entity.slug == 'travel-agency'
+        assert entity.name == 'Agencia de turismo'
+        assert entity.description == 'Paquetes, destinos, reservas y clientes'
+        assert entity.order == 2
+        assert entity.is_active is True
+
+    def test_v1_is_normalized_with_separate_joined_collections(self, entity):
+        normalized = entity.versions[0]
+
+        assert normalized.description == 'project v1.0'
+        assert set(node_names(normalized)) == {
+            'customers',
+            'bookings',
+            'packages',
+            'destinations',
+            'payments',
+        }
+        assert not has_nested_nodes(normalized)
+        assert len(edges(normalized)) == 4
+        assert {edge.cardinality for edge in edges(normalized)} == {'1 ... N'}
+
+    def test_v2_embeds_package_customer_and_payment_snapshots(self, entity):
+        denormalized = entity.versions[1]
+
+        assert denormalized.description == 'project v2.0'
+        assert set(node_names(denormalized)) == {'bookings', 'customers', 'destinations'}
+        assert not edges(denormalized)
+
+        by_name = {node.name: node for node in nodes(denormalized)}
+        bookings = by_name['bookings']
+        customers = by_name['customers']
+        destinations = by_name['destinations']
+
+        embedded = {nested.name: nested for nested in bookings.nested_nodes}
+        assert set(embedded) == {'package_snapshot', 'customer', 'payment', 'travelers'}
+        snapshot_columns = {column.name for column in embedded['package_snapshot'].cols}
+        assert {'package_id', 'code', 'package_name', 'destination_name'} <= snapshot_columns
+        assert embedded['package_snapshot'].cardinality == '1 ... 1'
+        assert embedded['travelers'].cardinality == '1 ... N'
+
+        featured = {nested.name: nested for nested in destinations.nested_nodes}
+        assert set(featured) == {'featured_packages'}
+        assert [child.name for child in featured['featured_packages'].nested_nodes] == ['hotel']
+        assert {column.name for column in featured['featured_packages'].cols} >= {
+            'package_id',
+            'package_name',
+        }
+
+        assert {nested.name for nested in customers.nested_nodes} == {'recent_bookings'}
+
+    def test_ships_five_queries_split_between_both_versions(self, entity):
+        assert len(entity.queries) == 5
+
+        joined = [q for q in entity.queries if len(q.collections) > 1]
+        bookings_only = [q for q in entity.queries if q.collections == ['bookings']]
+        destinations_only = [q for q in entity.queries if q.collections == ['destinations']]
+        packages_only = [q for q in entity.queries if q.collections == ['packages']]
+
+        assert len(joined) == 2, 'v1-favouring reads must join separate documents'
+        assert len(bookings_only) == 1, 'v2-favouring reads must stay inside bookings'
+        assert len(destinations_only) == 1, 'v2-favouring reads must stay inside destinations'
+        assert len(packages_only) == 1, 'updating a package is a single write in v1'
+
+
+@pytest.mark.unit
+class TestBlogCmsTemplate:
+    """The blog-cms content required by S7."""
+
+    @pytest.fixture
+    def entity(self) -> TemplateEntity:
+        return load_template(SEEDS_DIR / 'blog-cms.json')
+
+    def test_has_the_spec_metadata(self, entity):
+        assert entity.slug == 'blog-cms'
+        assert entity.name == 'Blog / CMS'
+        assert entity.description == 'Autores, publicaciones, categorías y comentarios'
+        assert entity.order == 3
+        assert entity.is_active is True
+
+    def test_v1_is_normalized_with_separate_joined_collections(self, entity):
+        normalized = entity.versions[0]
+
+        assert normalized.description == 'project v1.0'
+        assert set(node_names(normalized)) == {
+            'users',
+            'categories',
+            'posts',
+            'comments',
+            'tags',
+            'post_tags',
+        }
+        assert not has_nested_nodes(normalized)
+        assert len(edges(normalized)) == 6
+        assert {edge.cardinality for edge in edges(normalized)} == {'1 ... N'}
+
+    def test_v2_embeds_author_category_tags_and_recent_comments(self, entity):
+        denormalized = entity.versions[1]
+
+        assert denormalized.description == 'project v2.0'
+        assert set(node_names(denormalized)) == {'posts', 'comments', 'categories'}
+        assert not edges(denormalized)
+
+        by_name = {node.name: node for node in nodes(denormalized)}
+        posts = by_name['posts']
+        comments = by_name['comments']
+        categories = by_name['categories']
+
+        embedded = {nested.name: nested for nested in posts.nested_nodes}
+        assert set(embedded) == {'author', 'category', 'tags', 'recent_comments'}
+        recent_columns = {column.name for column in embedded['recent_comments'].cols}
+        assert {'comment_id', 'author_name', 'body', 'created_at'} <= recent_columns
+        assert embedded['recent_comments'].cardinality == '1 ... N'
+        assert embedded['author'].cardinality == '1 ... 1'
+
+        assert [nested.name for nested in comments.nested_nodes] == ['author', 'replies']
+        assert [nested.name for nested in categories.nested_nodes] == ['top_posts']
+
+    def test_ships_six_queries_split_between_both_versions(self, entity):
+        assert len(entity.queries) == 6
+
+        joined = [q for q in entity.queries if len(q.collections) > 1]
+        posts_only = [q for q in entity.queries if q.collections == ['posts']]
+        comments_only = [q for q in entity.queries if q.collections == ['comments']]
+        categories_only = [q for q in entity.queries if q.collections == ['categories']]
+
+        assert len(joined) == 3, 'v1-favouring reads must join separate documents'
+        assert len(posts_only) == 1, 'v2 renders the article page from one document'
+        assert len(comments_only) == 1, 'v2 keeps the comment thread with its author'
+        assert len(categories_only) == 1, 'v2 renders the category landing from one document'
+
+
+@pytest.mark.unit
+class TestRestaurantTemplate:
+    """The restaurant content required by S7."""
+
+    @pytest.fixture
+    def entity(self) -> TemplateEntity:
+        return load_template(SEEDS_DIR / 'restaurant.json')
+
+    def test_has_the_spec_metadata(self, entity):
+        assert entity.slug == 'restaurant'
+        assert entity.name == 'Restaurante'
+        assert entity.description == 'Menú, mesas, pedidos y clientes'
+        assert entity.order == 4
+        assert entity.is_active is True
+
+    def test_v1_is_normalized_with_separate_joined_collections(self, entity):
+        normalized = entity.versions[0]
+
+        assert normalized.description == 'project v1.0'
+        assert set(node_names(normalized)) == {
+            'customers',
+            'tables',
+            'orders',
+            'order_items',
+            'dishes',
+        }
+        assert not has_nested_nodes(normalized)
+        assert len(edges(normalized)) == 4
+        assert {edge.cardinality for edge in edges(normalized)} == {'1 ... N'}
+
+    def test_v2_embeds_customer_table_and_dish_snapshots(self, entity):
+        denormalized = entity.versions[1]
+
+        assert denormalized.description == 'project v2.0'
+        assert set(node_names(denormalized)) == {'orders', 'dishes', 'customers'}
+        assert not edges(denormalized)
+
+        by_name = {node.name: node for node in nodes(denormalized)}
+        orders = by_name['orders']
+        dishes = by_name['dishes']
+        customers = by_name['customers']
+
+        embedded = {nested.name: nested for nested in orders.nested_nodes}
+        assert set(embedded) == {'customer', 'table', 'items'}
+        item_columns = {column.name for column in embedded['items'].cols}
+        assert {'dish_id', 'dish_name', 'unit_price', 'quantity'} <= item_columns
+        assert embedded['items'].cardinality == '1 ... N'
+        assert embedded['table'].cardinality == '1 ... 1'
+
+        assert [nested.name for nested in dishes.nested_nodes] == ['recent_sales']
+        assert [nested.name for nested in customers.nested_nodes] == ['last_orders']
+
+    def test_ships_six_queries_split_between_both_versions(self, entity):
+        assert len(entity.queries) == 6
+
+        joined = [q for q in entity.queries if len(q.collections) > 1]
+        orders_only = [q for q in entity.queries if q.collections == ['orders']]
+        customers_only = [q for q in entity.queries if q.collections == ['customers']]
+        dishes_only = [q for q in entity.queries if q.collections == ['dishes']]
+
+        assert len(joined) == 2, 'v1-favouring reads must join separate documents'
+        assert len(orders_only) == 2, 'v2-favouring reads must stay inside orders'
+        assert len(customers_only) == 1, 'v2 keeps a customer history with its orders'
+        assert len(dishes_only) == 1, 'updating a dish is a single write in v1'
