@@ -1,8 +1,9 @@
-"""Domain rules for the Template entity (S1).
+"""Domain rules for the Template entity (S1 + S11).
 
 A template is a curated pair of contrasting versions plus their queries. The
 slug is the public identifier (``^[a-z0-9-]+$``), every version description must
 follow the ``<base> vX.Y`` format the frontend parses to number new versions,
+every version carries the sentence that explains what is different about it,
 and every query reuses the QueryEntity limits.
 
 These tests exercise the entity through its public factory: every invalid input
@@ -10,6 +11,7 @@ must raise ``ValueError`` with a clear message and no partially-built entity.
 """
 import pytest
 
+from domain.entities.SolutionPreview import SolutionPreview
 from domain.entities.TemplateEntity import (
     TemplateEntity,
     TemplateQuery,
@@ -34,8 +36,11 @@ def submodel() -> Submodel:
     )
 
 
-def version(description: str = "project v1.0") -> TemplateVersion:
-    return TemplateVersion(description=description, submodels=[submodel()])
+def version(
+    description: str = "project v1.0",
+    purpose: str = "Normalizada: referencias entre colecciones",
+) -> TemplateVersion:
+    return TemplateVersion(description=description, purpose=purpose, submodels=[submodel()])
 
 
 def query(full_query: str = "db.orders.find({})") -> TemplateQuery:
@@ -72,6 +77,10 @@ class TestTemplateEntityCreate:
         assert entity.order == 1
         assert entity.is_active is True
         assert [v.description for v in entity.versions] == ["project v1.0", "project v2.0"]
+        assert [v.purpose for v in entity.versions] == [
+            "Normalizada: referencias entre colecciones",
+            "Normalizada: referencias entre colecciones",
+        ]
         assert entity.versions[0].submodels[0].nodes[0].id == "node-orders"
         assert entity.queries[0].full_query == "db.orders.find({})"
         assert entity.queries[0].collections == ["orders"]
@@ -95,15 +104,34 @@ class TestTemplateEntityCreate:
         assert entity.name == "E-commerce simple"
         assert entity.description == "Productos, clientes"
 
-    def test_stores_stripped_version_descriptions_and_queries(self):
+    def test_stores_stripped_version_descriptions_purposes_and_queries(self):
         """Validation uses the stripped copy, so that is what gets stored too."""
         entity = create(
-            versions=[version("  project v1.0  ")],
+            versions=[version("  project v1.0  ", "  Normalizada: referencias entre colecciones  ")],
             queries=[query("  db.orders.find({})  ")],
         )
 
         assert entity.versions[0].description == "project v1.0"
+        assert entity.versions[0].purpose == "Normalizada: referencias entre colecciones"
         assert entity.queries[0].full_query == "db.orders.find({})"
+
+    def test_a_version_has_no_preview_until_the_seed_builds_it(self):
+        assert create().versions[0].preview is None
+
+    def test_keeps_the_preview_a_stored_version_already_carries(self):
+        preview = SolutionPreview.from_submodels([submodel()])
+        entity = create(
+            versions=[
+                TemplateVersion(
+                    description="project v1.0",
+                    purpose="Normalizada: referencias entre colecciones",
+                    submodels=[submodel()],
+                    preview=preview,
+                )
+            ]
+        )
+
+        assert entity.versions[0].preview == preview
 
     def test_defaults_order_is_active_and_queries(self):
         entity = TemplateEntity.create(
@@ -166,13 +194,18 @@ class TestTemplateEntityCreate:
     )
     def test_rejects_version_descriptions_outside_the_base_vX_Y_format(self, description, message):
         with pytest.raises(ValueError, match=message):
-            create(versions=[TemplateVersion(description=description)])
+            create(versions=[TemplateVersion(description=description, purpose="Normalizada")])
 
     @pytest.mark.parametrize("description", ["project v1.0", "project v2.10", "travel agency v1.0", "Project v1.0"])
     def test_accepts_version_descriptions_matching_the_base_vX_Y_format(self, description):
-        entity = create(versions=[TemplateVersion(description=description)])
+        entity = create(versions=[TemplateVersion(description=description, purpose="Normalizada")])
 
         assert entity.versions[0].description == description
+
+    @pytest.mark.parametrize("purpose", ["", "   ", "\n\t"])
+    def test_rejects_an_empty_version_purpose(self, purpose):
+        with pytest.raises(ValueError, match="Version purpose cannot be empty"):
+            create(versions=[TemplateVersion(description="project v1.0", purpose=purpose)])
 
     @pytest.mark.parametrize("full_query", ["", "   "])
     def test_rejects_an_empty_full_query(self, full_query):
@@ -187,6 +220,24 @@ class TestTemplateEntityCreate:
     def test_rejects_a_full_query_above_the_maximum_length(self):
         with pytest.raises(ValueError, match="full_query cannot exceed 10000 characters"):
             create(queries=[query("a" * 10001)])
+
+
+@pytest.mark.unit
+class TestTemplateVersion:
+    """A version is authored with its purpose; the preview is never hand-written."""
+
+    def test_purpose_is_required(self):
+        with pytest.raises(TypeError):
+            TemplateVersion(description="project v1.0")
+
+    def test_preview_defaults_to_none(self):
+        version_object = TemplateVersion(
+            description="project v1.0",
+            purpose="Normalizada: referencias entre colecciones",
+        )
+
+        assert version_object.preview is None
+        assert version_object.submodels == []
 
 
 @pytest.mark.unit

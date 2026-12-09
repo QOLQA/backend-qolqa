@@ -7,6 +7,7 @@
   "versions": [
     {
       "description": "project v1.0",
+      "purpose": "Normalizada: pedidos, platos, mesas y clientes en colecciones separadas unidas por referencias.",
       "submodels": [
         {
           "nodes": [
@@ -114,6 +115,7 @@
     },
     {
       "description": "project v2.0",
+      "purpose": "Desnormalizada: cada pedido embebe su cliente, su mesa y sus ítems para cobrar sin consultas cruzadas.",
       "submodels": [
         {
           "nodes": [

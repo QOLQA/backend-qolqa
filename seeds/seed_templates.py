@@ -1,10 +1,15 @@
-"""Seed the ``templates`` collection from ``seeds/templates/*.json`` (S2).
+"""Seed the ``templates`` collection from ``seeds/templates/*.json`` (S2 + S13).
 
 Each JSON is one template, named after its public slug (``ecommerce.json`` →
 ``ecommerce``). The script validates every file through ``TemplateMapper`` (the
-domain ``TemplateEntity`` rules) before writing anything, then upserts each
-template by slug: ``updated_at`` is refreshed on every run while ``created_at``
-is written only on insert, so running it N times leaves the same result.
+domain ``TemplateEntity`` rules) before writing anything, computes the preview of
+every version with the same builder a project uses when it saves a version, and
+then upserts each template by slug: ``updated_at`` is refreshed on every run
+while ``created_at`` is written only on insert, so running it N times leaves the
+same result.
+
+A version's preview is never authored: the seed always computes it, so any
+``preview`` present in a JSON is ignored and overwritten.
 
 Usage (from backend-qolqa, venv active):
     python -m seeds.seed_templates --dry-run   # print what would be created/updated
@@ -20,6 +25,7 @@ from pathlib import Path
 
 from domain.entities.TemplateEntity import TemplateEntity
 from domain.repositories.template.repo import ITemplateRepository
+from domain.services.template_views import build_preview
 from infra.persistence.mappers import TemplateMapper
 
 DEFAULT_TEMPLATES_DIR = Path(__file__).resolve().parent / 'templates'
@@ -39,10 +45,11 @@ class SeedOutcome:
 
 
 def load_templates(templates_dir: Path | None = None) -> list[TemplateEntity]:
-    """Read and validate every JSON file of the directory.
+    """Read, validate and complete every JSON file of the directory.
 
     Nothing is returned when any file is invalid: every problem is collected
-    and raised together, so one run shows the whole broken set.
+    and raised together, so one run shows the whole broken set. Each version of
+    a valid file leaves with its computed ``preview`` (S13).
     """
     directory = DEFAULT_TEMPLATES_DIR if templates_dir is None else templates_dir
     if not directory.is_dir():
@@ -74,6 +81,13 @@ def load_templates(templates_dir: Path | None = None) -> list[TemplateEntity]:
                 f"('{path.stem}.json')"
             )
             continue
+
+        # S13: the preview of every version is computed here, with the same
+        # function that builds a project's thumbnail when a version is saved. A
+        # hand-written ``preview`` in the JSON is never read, so this always
+        # overwrites it.
+        for version in entity.versions:
+            version.preview = build_preview(version.submodels)
 
         templates.append(entity)
 

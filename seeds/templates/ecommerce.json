@@ -7,6 +7,7 @@
   "versions": [
     {
       "description": "project v1.0",
+      "purpose": "Normalizada: productos, pedidos y pagos en colecciones separadas unidas por referencias.",
       "submodels": [
         {
           "nodes": [
@@ -115,6 +116,7 @@
     },
     {
       "description": "project v2.0",
+      "purpose": "Desnormalizada: cada pedido embebe sus ítems, su cliente y su pago para leerse en una sola consulta.",
       "submodels": [
         {
           "nodes": [

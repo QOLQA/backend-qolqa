@@ -1,10 +1,11 @@
-"""Mapper tests for the ``templates`` collection (S1).
+"""Mapper tests for the ``templates`` collection (S1 + S11).
 
 ``TemplateMapper`` owns the whole Template graph, exactly like ``VersionMapper``
 owns the version graph: a stored/JSON dict must become real dataclasses
 (``TemplateVersion`` → ``Submodel`` → ``Node`` → ``Position``/``Column`` →
 ``NestedNode`` and ``Edge``), and writing it back must not change the stored
-shape. ``from_dict`` is the seed entry point: the same JSON a maintainer edits
+shape. Each version keeps its ``purpose`` and the ``preview`` the seed computed
+for it. ``from_dict`` is the seed entry point: the same JSON a maintainer edits
 must be validated by the domain model before anything is written.
 """
 import copy
@@ -13,6 +14,7 @@ from datetime import UTC, datetime
 import pytest
 from bson import ObjectId
 
+from domain.entities.SolutionPreview import SolutionPreview
 from domain.entities.TemplateEntity import (
     TemplateEntity,
     TemplateQuery,
@@ -33,7 +35,19 @@ from infra.persistence.mappers.VersionMapper import VersionMapper
 CREATED_AT = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 UPDATED_AT = datetime(2026, 2, 3, 4, 5, 6, tzinfo=UTC)
 
-# A stored template document / seed JSON as loaded from MongoDB or a file.
+# What the seed stores for a version, once it has built the preview (S13).
+STORED_PREVIEW = {
+    "nodes": [
+        {"id": "node-customers", "x": 10.0, "y": 20.0, "submodel": 0, "cols": 1, "nested_rows": 0},
+        {"id": "node-orders", "x": 200.0, "y": 20.0, "submodel": 0, "cols": 1, "nested_rows": 3},
+    ],
+    "edges": [{"source": "node-orders", "target": "node-customers"}],
+    "total_nodes": 2,
+}
+
+# A stored template document / seed JSON as loaded from MongoDB or a file. A
+# document written before S11 has no ``purpose``; ``preview`` is ``None`` until
+# the seed computes it (it is never hand-written).
 RAW_TEMPLATE = {
     "slug": "ecommerce",
     "name": "E-commerce simple",
@@ -43,6 +57,7 @@ RAW_TEMPLATE = {
     "versions": [
         {
             "description": "project v1.0",
+            "purpose": "Normalizada: referencias entre colecciones",
             "submodels": [
                 {
                     "nodes": [
@@ -89,10 +104,13 @@ RAW_TEMPLATE = {
                     ],
                 }
             ],
+            "preview": None,
         },
         {
             "description": "project v2.0",
+            "purpose": "Desnormalizada: documentos embebidos",
             "submodels": [{"nodes": [], "edges": []}],
+            "preview": None,
         },
     ],
     "queries": [
@@ -187,6 +205,56 @@ class TestTemplateMapperToEntity:
 
 
 @pytest.mark.unit
+class TestTemplateMapperPurposeAndPreview:
+    """S11: the purpose travels with the version and so does its stored preview."""
+
+    def test_reads_the_purpose_and_the_stored_preview(self):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        raw["versions"][0]["preview"] = STORED_PREVIEW
+
+        entity = TemplateMapper.to_entity(raw)
+
+        assert [version.purpose for version in entity.versions] == [
+            "Normalizada: referencias entre colecciones",
+            "Desnormalizada: documentos embebidos",
+        ]
+        assert entity.versions[0].preview == SolutionPreview.from_dict(STORED_PREVIEW)
+        assert entity.versions[1].preview is None
+
+    def test_reads_a_document_stored_before_the_purpose_existed(self):
+        """Older documents keep reading until the seed runs again."""
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        for version in raw["versions"]:
+            del version["purpose"]
+            del version["preview"]
+
+        entity = TemplateMapper.to_entity(raw)
+
+        assert [version.purpose for version in entity.versions] == ["", ""]
+        assert [version.preview for version in entity.versions] == [None, None]
+
+    @pytest.mark.parametrize("raw_preview", ["oops", {}, {"nodes": []}, 5])
+    def test_a_malformed_stored_preview_reads_as_none(self, raw_preview):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        raw["versions"][0]["preview"] = raw_preview
+
+        assert TemplateMapper.to_entity(raw).versions[0].preview is None
+
+    def test_writes_the_purpose_and_the_preview(self):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        raw["versions"][0]["preview"] = STORED_PREVIEW
+
+        persisted = TemplateMapper.to_persistence(TemplateMapper.to_entity(raw))
+
+        assert [version["purpose"] for version in persisted["versions"]] == [
+            "Normalizada: referencias entre colecciones",
+            "Desnormalizada: documentos embebidos",
+        ]
+        assert persisted["versions"][0]["preview"] == STORED_PREVIEW
+        assert persisted["versions"][1]["preview"] is None
+
+
+@pytest.mark.unit
 class TestTemplateMapperFromDict:
     """``from_dict`` is the seed entry point: JSON is validated by the domain model."""
 
@@ -207,6 +275,21 @@ class TestTemplateMapperFromDict:
         assert entity.created_at is None
         assert entity.updated_at is None
 
+    def test_ignores_a_hand_written_preview(self):
+        """S13: the seed computes the preview, so a ``preview`` key is not input."""
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        raw["versions"][0]["preview"] = {"nodes": [], "edges": [], "total_nodes": 99}
+
+        assert TemplateMapper.from_dict(raw).versions[0].preview is None
+
+    def test_reads_the_purpose_of_every_version(self):
+        entity = TemplateMapper.from_dict(RAW_TEMPLATE)
+
+        assert [version.purpose for version in entity.versions] == [
+            "Normalizada: referencias entre colecciones",
+            "Desnormalizada: documentos embebidos",
+        ]
+
     def test_persistence_after_from_dict_keeps_the_seed_content(self):
         entity = TemplateMapper.from_dict(RAW_TEMPLATE)
 
@@ -223,7 +306,7 @@ class TestTemplateMapperFromDict:
     def test_rejects_an_invalid_version_description(self):
         broken = {
             **RAW_TEMPLATE,
-            "versions": [{"description": "v1.0", "submodels": []}],
+            "versions": [{"description": "v1.0", "purpose": "Normalizada", "submodels": []}],
         }
 
         with pytest.raises(ValueError, match=r"<base> vX\.Y"):
@@ -265,9 +348,29 @@ class TestTemplateMapperFromDictMalformedSeed:
 
         assert "versions[1]: missing required field 'description'" in self._message(raw)
 
+    @pytest.mark.parametrize("version_index", [0, 1])
+    def test_missing_version_purpose_names_its_path(self, version_index):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        del raw["versions"][version_index]["purpose"]
+
+        assert f"versions[{version_index}]: missing required field 'purpose'" in self._message(raw)
+
+    @pytest.mark.parametrize("purpose", ["", "   ", "\n\t "])
+    def test_empty_version_purpose_names_its_path(self, purpose):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        raw["versions"][1]["purpose"] = purpose
+
+        assert "versions[1]: 'purpose' must not be empty" in self._message(raw)
+
+    def test_non_string_version_purpose_names_its_path(self):
+        raw = copy.deepcopy(RAW_TEMPLATE)
+        raw["versions"][0]["purpose"] = 5
+
+        assert "versions[0]: 'purpose' must be a string" in self._message(raw)
+
     def test_version_without_submodels_still_maps(self):
         raw = copy.deepcopy(RAW_TEMPLATE)
-        raw["versions"] = [{"description": "project v1.0"}]
+        raw["versions"] = [{"description": "project v1.0", "purpose": "Normalizada"}]
 
         assert TemplateMapper.from_dict(raw).versions[0].submodels == []
 

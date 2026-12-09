@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from domain.entities.SolutionPreview import SolutionPreview
 from domain.entities.VersionEntity import Submodel
 
 # Public identifier format (S1): lowercase letters, digits and hyphens only.
@@ -27,10 +28,19 @@ class TemplateVersion:
 
     Same shape as ``VersionEntity`` minus ``id`` and ``solution_id``: the ids are
     assigned when the template is cloned into a project.
+
+    ``purpose`` is the one sentence the detail shows to explain how this version
+    differs from the others, so it is authored with the version and required.
+    ``preview`` is never authored: the seed computes it from ``submodels`` with
+    ``domain.services.template_views.build_preview`` (the same builder a project
+    uses when it saves a version), so the template card and the project card are
+    drawn from identical data.
     """
 
     description: str
+    purpose: str
     submodels: list[Submodel] = field(default_factory=list)
+    preview: SolutionPreview | None = None
 
 
 @dataclass
@@ -107,6 +117,7 @@ class TemplateEntity:
 
         for version in versions:
             TemplateEntity._validate_version_description(version.description)
+            TemplateEntity._validate_version_purpose(version.purpose)
 
         for template_query in queries or []:
             TemplateEntity._validate_full_query(template_query.full_query)
@@ -120,7 +131,10 @@ class TemplateEntity:
             versions=[
                 TemplateVersion(
                     description=version.description.strip(),
+                    purpose=version.purpose.strip(),
                     submodels=version.submodels,
+                    # The preview is computed by the seed, never by this factory.
+                    preview=version.preview,
                 )
                 for version in versions
             ],
@@ -147,6 +161,11 @@ class TemplateEntity:
                 "Version description must follow the '<base> vX.Y' format "
                 f"(got: {description!r})"
             )
+
+    @staticmethod
+    def _validate_version_purpose(purpose: str) -> None:
+        if not purpose or not purpose.strip():
+            raise ValueError(f"Version purpose cannot be empty (got: {purpose!r})")
 
     @staticmethod
     def _validate_full_query(full_query: str) -> None:

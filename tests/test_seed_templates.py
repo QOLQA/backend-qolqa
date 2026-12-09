@@ -1,10 +1,11 @@
-"""Seed script for the ``templates`` collection (S2 + S6.6).
+"""Seed script for the ``templates`` collection (S2 + S6.6 + S13).
 
 The seed reads one JSON per template, validates every file through the domain
-model before writing anything, and upserts by slug (``updated_at`` always,
-``created_at`` only on insert). These tests drive the core with an in-memory
-repository — never Motor — and pin the CLI behaviour: exit codes, ``--dry-run``
-writes nothing, and the DB client always closes.
+model before writing anything, computes the preview of every version (the same
+builder a project uses when a version is saved) and upserts by slug
+(``updated_at`` always, ``created_at`` only on insert). These tests drive the
+core with an in-memory repository — never Motor — and pin the CLI behaviour:
+exit codes, ``--dry-run`` writes nothing, and the DB client always closes.
 """
 import json
 from datetime import UTC, datetime, timedelta
@@ -18,6 +19,8 @@ from bson import ObjectId
 import seeds.seed_templates as seed
 from domain.entities.TemplateEntity import TemplateEntity, TemplateSummary
 from domain.repositories.template.repo import ITemplateRepository
+from domain.services.template_views import build_preview
+from infra.persistence.mappers import TemplateMapper
 
 BASE_TIME = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -80,6 +83,7 @@ def minimal_template(slug: str = 'ecommerce', *, order: int = 1) -> dict:
         'versions': [
             {
                 'description': 'project v1.0',
+                'purpose': 'Normalizada: referencias entre colecciones',
                 'submodels': [
                     {
                         'nodes': [
@@ -116,6 +120,7 @@ def minimal_template(slug: str = 'ecommerce', *, order: int = 1) -> dict:
             },
             {
                 'description': 'project v2.0',
+                'purpose': 'Desnormalizada: documentos embebidos',
                 'submodels': [
                     {
                         'nodes': [
@@ -224,6 +229,91 @@ class TestSeedWrites:
             'update ecommerce "ecommerce name" (versions: 2, queries: 1)',
             'Summary: 0 created, 1 updated.',
         ]
+
+
+@pytest.mark.unit
+class TestSeedPreviews:
+    """S13: every stored version carries the preview the seed computed for it."""
+
+    async def test_stores_the_computed_preview_of_every_version(self, templates_dir, repository):
+        write_template(templates_dir, 'ecommerce', minimal_template('ecommerce'))
+
+        await seed.run(templates_dir=templates_dir, repository=repository, out=lambda line: None)
+
+        versions = repository.templates['ecommerce'].versions
+        assert [version.preview is not None for version in versions] == [True, True]
+        for version in versions:
+            assert version.preview == build_preview(version.submodels)
+
+        first, second = versions
+        assert first.preview.to_dict() == {
+            'nodes': [
+                {
+                    'id': 'ecommerce-customers',
+                    'x': 10.0,
+                    'y': 20.0,
+                    'submodel': 0,
+                    'cols': 1,
+                    'nested_rows': 0,
+                },
+                {
+                    'id': 'ecommerce-orders',
+                    'x': 200.0,
+                    'y': 20.0,
+                    'submodel': 0,
+                    'cols': 2,
+                    'nested_rows': 0,
+                },
+            ],
+            'edges': [{'source': 'ecommerce-orders', 'target': 'ecommerce-customers'}],
+            'total_nodes': 2,
+        }
+        # The embedded document counts as a header row plus its own column.
+        assert second.preview.to_dict() == {
+            'nodes': [
+                {
+                    'id': 'ecommerce-orders-embedded',
+                    'x': 10.0,
+                    'y': 20.0,
+                    'submodel': 0,
+                    'cols': 1,
+                    'nested_rows': 2,
+                }
+            ],
+            'edges': [],
+            'total_nodes': 1,
+        }
+
+    async def test_the_stored_document_carries_the_preview(self, templates_dir, repository):
+        write_template(templates_dir, 'ecommerce', minimal_template('ecommerce'))
+
+        await seed.run(templates_dir=templates_dir, repository=repository, out=lambda line: None)
+
+        persisted = TemplateMapper.to_persistence(repository.templates['ecommerce'])
+
+        assert [version['preview'] for version in persisted['versions']] == [
+            version.preview.to_dict() for version in repository.templates['ecommerce'].versions
+        ]
+
+    async def test_a_hand_written_preview_is_ignored_and_overwritten(self, templates_dir, repository):
+        raw = minimal_template('ecommerce')
+        raw['versions'][0]['preview'] = {'nodes': [], 'edges': [], 'total_nodes': 99}
+        write_template(templates_dir, 'ecommerce', raw)
+
+        await seed.run(templates_dir=templates_dir, repository=repository, out=lambda line: None)
+
+        first = repository.templates['ecommerce'].versions[0]
+        assert first.preview == build_preview(first.submodels)
+        assert first.preview.total_nodes == 2
+
+    async def test_a_second_run_recomputes_the_same_previews(self, templates_dir, repository):
+        write_template(templates_dir, 'ecommerce', minimal_template('ecommerce'))
+        await seed.run(templates_dir=templates_dir, repository=repository, out=lambda line: None)
+        first_run = [version.preview for version in repository.templates['ecommerce'].versions]
+
+        await seed.run(templates_dir=templates_dir, repository=repository, out=lambda line: None)
+
+        assert [version.preview for version in repository.templates['ecommerce'].versions] == first_run
 
 
 @pytest.mark.unit

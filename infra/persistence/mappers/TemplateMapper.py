@@ -1,3 +1,4 @@
+from domain.entities.SolutionPreview import SolutionPreview
 from domain.entities.TemplateEntity import (
     TemplateEntity,
     TemplateQuery,
@@ -19,6 +20,10 @@ class TemplateMapper:
 
     - ``to_entity``: a MongoDB document, already validated when it was written.
     - ``from_dict``: a seed JSON file, validated through ``TemplateEntity.create``.
+
+    A version carries its ``purpose`` and the ``preview`` the seed computed for
+    it. The preview is stored, never authored: ``from_dict`` does not read a
+    ``preview`` key, so a hand-written value can never reach the collection (S13).
     """
 
     # ------------------------------------------------------------------ #
@@ -32,7 +37,9 @@ class TemplateMapper:
             slug=raw['slug'],
             name=raw['name'],
             description=raw['description'],
-            versions=TemplateMapper._versions_to_entity(raw.get('versions')),
+            versions=TemplateMapper._versions_to_entity(
+                raw.get('versions'), include_preview=True
+            ),
             queries=TemplateMapper._queries_to_entity(raw.get('queries')),
             order=raw.get('order', 0),
             is_active=raw.get('is_active', True),
@@ -62,7 +69,9 @@ class TemplateMapper:
             slug=raw['slug'],
             name=raw['name'],
             description=raw['description'],
-            versions=TemplateMapper._versions_to_entity(raw.get('versions')),
+            versions=TemplateMapper._versions_to_entity(
+                raw.get('versions'), include_preview=False
+            ),
             queries=TemplateMapper._queries_to_entity(raw.get('queries')),
             order=raw.get('order', 0),
             is_active=raw.get('is_active', True),
@@ -98,7 +107,13 @@ class TemplateMapper:
             'versions': [
                 {
                     'description': version.description,
+                    'purpose': version.purpose,
                     'submodels': submodels_to_dict(version.submodels),
+                    'preview': (
+                        version.preview.to_dict()
+                        if version.preview is not None
+                        else None
+                    ),
                 }
                 for version in entity.versions
             ],
@@ -147,6 +162,11 @@ class TemplateMapper:
             if not isinstance(version, dict):
                 raise TypeError(f'{path}: must be an object')
             TemplateMapper._require_string(version, 'description', path)
+            # S11: every version explains what is different about it. A blank
+            # sentence is a content error, so it names the path like the rest.
+            TemplateMapper._require_string(version, 'purpose', path)
+            if not version['purpose'].strip():
+                raise ValueError(f"{path}: 'purpose' must not be empty")
             TemplateMapper._validate_submodels(version.get('submodels'), f'{path}.submodels')
 
         queries = raw.get('queries')
@@ -261,11 +281,28 @@ class TemplateMapper:
                 TemplateMapper._require_string(column, field, column_path)
 
     @staticmethod
-    def _versions_to_entity(raw_versions: list[dict] | None) -> list[TemplateVersion]:
+    def _versions_to_entity(
+        raw_versions: list[dict] | None, *, include_preview: bool
+    ) -> list[TemplateVersion]:
+        """Rebuild the versions of a template.
+
+        ``include_preview`` separates the two entry points: a stored document
+        carries the preview the seed wrote, while a seed file must never provide
+        one (the seed computes it), so that path leaves it ``None``.
+        """
         return [
             TemplateVersion(
                 description=raw['description'],
+                # Documents written before the purpose existed keep reading (an
+                # empty purpose) until the seed runs again; the seed JSON itself
+                # is validated above and can never be missing it.
+                purpose=raw.get('purpose', ''),
                 submodels=submodels_to_entity(raw.get('submodels')),
+                preview=(
+                    SolutionPreview.from_dict(raw.get('preview'))
+                    if include_preview
+                    else None
+                ),
             )
             for raw in raw_versions or []
         ]

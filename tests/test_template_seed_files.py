@@ -1,9 +1,11 @@
-"""The real template files under ``seeds/templates/`` (S2 + S7).
+"""The real template files under ``seeds/templates/`` (S2 + S7 + S11 + S13).
 
 Every JSON shipped in the repository must load through the domain model and be a
 real template: a normalized/referenced v1, an embedded/denormalized v2, unique
-ids per version, and queries that fit the model. Parametrizing over the
-directory means a template added later (T5) is guarded by these tests too.
+ids per version, a purpose sentence per version, and queries that fit the model.
+The ``preview`` of a version is computed by the seed and never authored, so the
+files must not carry one. Parametrizing over the directory means a template
+added later is guarded by these tests too.
 """
 import json
 from pathlib import Path
@@ -94,6 +96,27 @@ class TestEveryTemplateFile:
                 assert isinstance(node.position.y, (int, float))
                 for column in node.cols:
                     assert column.id and column.name and column.type
+
+    @pytest.mark.parametrize('path', SEED_FILES, ids=lambda path: path.name)
+    def test_every_version_states_its_purpose(self, path):
+        entity = load_template(path)
+        first, second = entity.versions
+
+        for version in entity.versions:
+            assert version.purpose, f'{path.name}: {version.description} has no purpose'
+            assert version.purpose == version.purpose.strip()
+            assert len(version.purpose) >= 20, 'the purpose must be a real sentence'
+            assert version.purpose != version.description
+
+        assert first.purpose != second.purpose, f'{path.name}: both versions explain the same thing'
+
+    @pytest.mark.parametrize('path', SEED_FILES, ids=lambda path: path.name)
+    def test_the_files_never_hand_write_a_preview(self, path):
+        """S13: the seed computes it, so the JSON has no ``preview`` key."""
+        raw = json.loads(path.read_text(encoding='utf-8'))
+
+        for index, version in enumerate(raw['versions']):
+            assert 'preview' not in version, f'{path.name}: versions[{index}] must not set preview'
 
     @pytest.mark.parametrize('path', SEED_FILES, ids=lambda path: path.name)
     def test_queries_fit_the_model(self, path):

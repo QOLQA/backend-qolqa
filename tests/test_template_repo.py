@@ -44,8 +44,16 @@ def template_entity(created_at: datetime | None = None) -> TemplateEntity:
         name="E-commerce simple",
         description="Productos, clientes, pedidos y pagos",
         versions=[
-            TemplateVersion(description="project v1.0", submodels=[submodel]),
-            TemplateVersion(description="project v2.0", submodels=[submodel]),
+            TemplateVersion(
+                description="project v1.0",
+                purpose="Normalizada: referencias entre colecciones",
+                submodels=[submodel],
+            ),
+            TemplateVersion(
+                description="project v2.0",
+                purpose="Desnormalizada: documentos embebidos",
+                submodels=[submodel],
+            ),
         ],
         queries=[
             TemplateQuery(

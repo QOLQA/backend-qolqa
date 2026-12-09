@@ -213,8 +213,16 @@ slug: `ecommerce.json` → `ecommerce`. The seed validates every file with the d
   "order": 1,
   "is_active": true,
   "versions": [
-    { "description": "project v1.0", "submodels": [{ "nodes": [], "edges": [] }] },
-    { "description": "project v2.0", "submodels": [{ "nodes": [], "edges": [] }] }
+    {
+      "description": "project v1.0",
+      "purpose": "Normalizada: productos, pedidos y pagos en colecciones separadas unidas por referencias.",
+      "submodels": [{ "nodes": [], "edges": [] }]
+    },
+    {
+      "description": "project v2.0",
+      "purpose": "Desnormalizada: cada pedido embebe sus ítems, su cliente y su pago para leerse en una sola consulta.",
+      "submodels": [{ "nodes": [], "edges": [] }]
+    }
   ],
   "queries": [
     { "full_query": "db.orders.find({})", "collections": ["orders"], "highlighted_words": ["orders"] }
@@ -229,8 +237,17 @@ slug: `ecommerce.json` → `ecommerce`. The seed validates every file with the d
 | `order` | Position in the listing (active templates are sorted by it) |
 | `is_active` | `false` hides the template without deleting it |
 | `versions[].description` | `<base> vX.Y` — the frontend parses it to number new versions |
+| `versions[].purpose` | One sentence explaining how this version differs from the others; required and non-empty |
 | `versions[].submodels` | Same `nodes` / `edges` graph as a saved version (no `_id`, no `solution_id`) |
+| `versions[].preview` | **Computed by the seed**, never hand-written (see [Running the seed](#running-the-seed)) |
 | `queries[]` | Same shape as a saved query: `full_query`, `collections`, `highlighted_words` |
+
+`purpose` is what tells the user why the two options differ — `v1.0` keeps every
+collection separate and joins with references, `v2.0` embeds the related
+documents — so it is authored next to the graph it describes. `preview` is the
+opposite: it is never authored. The seed builds it from `submodels` with the same
+function `POST /solutions` runs when saving a version, so a template version and a
+project created from it are drawn from identical thumbnail data.
 
 ### Listing templates: `GET /templates`
 
@@ -351,6 +368,12 @@ templates with no duplicates (`updated_at` is refreshed, `created_at` is kept). 
 file is invalid, the whole run aborts before a single write and the error names the
 file and the field at fault. The script closes the database connection before exiting
 and prints a summary of created/updated templates.
+
+**The preview is computed, never written by hand:** for every version the seed builds
+`preview` with `SolutionPreview.from_submodels`, the same function that builds a
+project's thumbnail when a version is saved. A `preview` present in a JSON is ignored
+and overwritten, so the four files never carry one — only `purpose`, the graph and the
+queries are authored.
 
 **Deactivating without deleting:** set `"is_active": false` in the template JSON and
 run the seed again. The document stays in the collection but disappears from the

@@ -97,6 +97,7 @@ def make_template() -> TemplateEntity:
     """Two contrasting versions (referenced vs embedded) and three queries."""
     referenced = TemplateVersion(
         description="project v1.0",
+        purpose="Normalizada: referencias entre colecciones",
         submodels=[
             Submodel(
                 nodes=[a_node("customers", "customers"), a_node("orders", "orders")],
@@ -108,6 +109,7 @@ def make_template() -> TemplateEntity:
     )
     embedded = TemplateVersion(
         description="project v2.0",
+        purpose="Desnormalizada: documentos embebidos",
         submodels=[
             Submodel(
                 nodes=[
