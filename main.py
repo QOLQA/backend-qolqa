@@ -20,6 +20,7 @@ from infra.presentation.routers.admin import router as admin_router
 from infra.presentation.routers.auth import router as auth_router
 from infra.presentation.routers.query import router as queries_router
 from infra.presentation.routers.solution import router as solutions_router
+from infra.presentation.routers.template import router as templates_router
 from infra.presentation.routers.user import router as user_router
 from infra.presentation.routers.version import router as versions_router
 
@@ -303,6 +304,7 @@ app.include_router(admin_router, prefix='/admin', tags=['Admin'])
 app.include_router(queries_router, prefix='/queries', tags=['Queries'])
 app.include_router(versions_router, prefix='/versions', tags=['Versions'])
 app.include_router(solutions_router, prefix='/solutions', tags=['Solutions'])
+app.include_router(templates_router, prefix='/templates', tags=['Templates'])
 
 
 @app.get('/health', tags=['Health'], response_model=HealthResponse)

@@ -183,6 +183,7 @@ Once the server is running, interactive API documentation is available:
 | `/solutions/{id}`     | GET    | Get solution details             |
 | `/solutions/{id}`     | PUT    | Update solution                  |
 | `/solutions/{id}`     | DELETE | Delete solution                  |
+| `/templates`          | GET    | List the active project templates |
 | `/versions`           | POST   | Create a new version             |
 | `/versions/{id}`      | GET    | Get version details              |
 | `/queries`            | POST   | Create a query for metrics       |
@@ -230,6 +231,33 @@ slug: `ecommerce.json` → `ecommerce`. The seed validates every file with the d
 | `versions[].description` | `<base> vX.Y` — the frontend parses it to number new versions |
 | `versions[].submodels` | Same `nodes` / `edges` graph as a saved version (no `_id`, no `solution_id`) |
 | `queries[]` | Same shape as a saved query: `full_query`, `collections`, `highlighted_words` |
+
+### Listing templates: `GET /templates`
+
+Authenticated with a **Bearer token**, like every other endpoint: any authenticated
+user gets the same global catalogue (no owner filter, no 403). Only **active**
+templates are returned, ordered by `order`; the response carries the counters instead
+of the full graphs, so `_id`, `versions` and `queries` are never exposed.
+
+```json
+[
+  {
+    "slug": "ecommerce",
+    "name": "E-commerce simple",
+    "description": "Productos, clientes, pedidos y pagos",
+    "versions_count": 2,
+    "queries_count": 6
+  }
+]
+```
+
+An empty collection — or one where every template has `is_active: false` — returns
+`200 []`. The body is **strictly typed**: `slug`, `name` and `description` are
+non-empty strings and `versions_count` / `queries_count` are integers `>= 0`, because
+the frontend rejects the whole response when a single row is malformed.
+
+To fill or refresh the collection, see [Running the seed](#running-the-seed); to hide a
+template without deleting it, set `"is_active": false` in its JSON and run it again.
 
 ### Running the seed
 
