@@ -23,7 +23,12 @@ import pytest
 from fastapi import status
 from pydantic import ValidationError
 
-from domain.entities.TemplateEntity import TemplateSummary
+from domain.entities.SolutionPreview import SolutionPreview
+from domain.entities.TemplateEntity import (
+    TemplateEntity,
+    TemplateSummary,
+    TemplateVersion,
+)
 from infra.presentation.dtos.template.response import TemplateListItem
 
 TEMPLATE_REPO = "infra.persistence.repositories.TemplateRepositoryImpl"
@@ -187,3 +192,64 @@ class TestTemplateListItemStrictness:
     def test_rejects_a_malformed_summary(self, malformed):
         with pytest.raises(ValidationError):
             TemplateListItem.from_summary(malformed)
+
+
+@pytest.mark.integration
+class TestRouteOrdering:
+    """Adding ``GET /templates/{slug}`` must not shadow the listing (and vice versa)."""
+
+    @pytest.mark.asyncio
+    async def test_the_listing_and_the_detail_routes_stay_distinct(self, authenticated_client):
+        detail_template = TemplateEntity(
+            slug="ecommerce",
+            name="E-commerce simple",
+            description="Productos, clientes, pedidos y pagos",
+            versions=[
+                TemplateVersion(
+                    description="project v1.0",
+                    purpose="Normalizada: referencias entre colecciones.",
+                    submodels=[],
+                    preview=SolutionPreview(),
+                )
+            ],
+        )
+        list_mock, list_patcher = mock_list_active_summaries([ECOMMERCE])
+        detail_patcher = patch(
+            f"{TEMPLATE_REPO}.get_active_by_slug", new_callable=AsyncMock
+        )
+        detail_mock = detail_patcher.start()
+        detail_mock.return_value = detail_template
+        try:
+            listing = await authenticated_client.get("/templates")
+            detail = await authenticated_client.get("/templates/ecommerce")
+        finally:
+            list_patcher.stop()
+            detail_patcher.stop()
+
+        # The listing still returns its five-key rows and never reads a full template.
+        assert listing.status_code == status.HTTP_200_OK
+        assert listing.json() == [
+            {
+                "slug": "ecommerce",
+                "name": "E-commerce simple",
+                "description": "Productos, clientes, pedidos y pagos",
+                "versions_count": 2,
+                "queries_count": 6,
+            }
+        ]
+        assert list_mock.await_count == 1
+        assert detail_mock.await_count == 1
+        detail_mock.assert_awaited_once_with("ecommerce")
+
+        # The detail route reached the detail use case, not the listing.
+        assert detail.status_code == status.HTTP_200_OK
+        assert detail.json()["slug"] == "ecommerce"
+        assert detail.json()["versions"] == [
+            {
+                "name": "project v1.0",
+                "purpose": "Normalizada: referencias entre colecciones.",
+                "tables": [],
+                "preview": {"nodes": [], "edges": [], "total_nodes": 0},
+            }
+        ]
+        assert detail.json()["tables_count"] == 0

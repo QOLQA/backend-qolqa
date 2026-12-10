@@ -184,6 +184,7 @@ Once the server is running, interactive API documentation is available:
 | `/solutions/{id}`     | PUT    | Update solution                  |
 | `/solutions/{id}`     | DELETE | Delete solution                  |
 | `/templates`          | GET    | List the active project templates |
+| `/templates/{slug}`   | GET    | Detail of one active template    |
 | `/versions`           | POST   | Create a new version             |
 | `/versions/{id}`      | GET    | Get version details              |
 | `/queries`            | POST   | Create a query for metrics       |
@@ -225,7 +226,7 @@ slug: `ecommerce.json` → `ecommerce`. The seed validates every file with the d
     }
   ],
   "queries": [
-    { "full_query": "db.orders.find({})", "collections": ["orders"], "highlighted_words": ["orders"] }
+    { "full_query": "Obtener los pedidos de un cliente con sus productos", "collections": ["orders", "customers"], "highlighted_words": ["pedidos", "cliente", "productos"] }
   ]
 }
 ```
@@ -241,6 +242,10 @@ slug: `ecommerce.json` → `ecommerce`. The seed validates every file with the d
 | `versions[].submodels` | Same `nodes` / `edges` graph as a saved version (no `_id`, no `solution_id`) |
 | `versions[].preview` | **Computed by the seed**, never hand-written (see [Running the seed](#running-the-seed)) |
 | `queries[]` | Same shape as a saved query: `full_query`, `collections`, `highlighted_words` |
+
+Template queries are **natural-language sentences**, not database syntax: `full_query`
+states the question in Spanish and every entry of `highlighted_words` appears
+literally in it.
 
 `purpose` is what tells the user why the two options differ — `v1.0` keeps every
 collection separate and joins with references, `v2.0` embeds the related
@@ -275,6 +280,73 @@ the frontend rejects the whole response when a single row is malformed.
 
 To fill or refresh the collection, see [Running the seed](#running-the-seed); to hide a
 template without deleting it, set `"is_active": false` in its JSON and run it again.
+
+### Template detail: `GET /templates/{slug}`
+
+Authenticated with a **Bearer token** as well, and also global: any authenticated user
+reads the same detail (no owner filter, so no 403). The template is looked up with
+`{ slug, is_active: true }`, so an **inactive** template answers exactly like a missing
+one. The document is **transformed, never echoed**:
+
+- `versions[].description` is returned as `versions[].name` (the frontend parses it to
+  number new versions);
+- `versions[].purpose` and `versions[].preview` are copied as stored;
+- `versions[].tables` is computed from the version's `submodels` with the same
+  `build_tables` view the catalogue uses: one table per top-level node, `fields_count`
+  = its own columns + one per embedded document;
+- `tables_count` is the table count of the **last** version, the one a new project opens
+  on;
+- `queries` exposes only `full_query` and `collections`;
+- `submodels`, `_id`, `solution_id` and `highlighted_words` are never returned.
+
+```json
+{
+  "slug": "ecommerce",
+  "name": "E-commerce simple",
+  "description": "Productos, clientes, pedidos y pagos",
+  "versions_count": 2,
+  "queries_count": 6,
+  "tables_count": 2,
+  "versions": [
+    {
+      "name": "project v1.0",
+      "purpose": "Normalizada: productos, pedidos y pagos en colecciones separadas unidas por referencias.",
+      "tables": [
+        { "name": "customers", "fields_count": 5 },
+        { "name": "orders", "fields_count": 5 }
+      ],
+      "preview": {
+        "nodes": [
+          { "id": "v1-customers", "x": 80.0, "y": 60.0, "submodel": 0, "cols": 5, "nested_rows": 0 }
+        ],
+        "edges": [{ "source": "v1-customers", "target": "v1-orders" }],
+        "total_nodes": 5
+      }
+    }
+  ],
+  "queries": [
+    { "full_query": "...", "collections": ["orders", "customers"] }
+  ]
+}
+```
+
+`preview` is the **same shape the project cards use** (`nodes` / `edges` /
+`total_nodes`), because it is built with the same `SolutionPreview.from_submodels` a
+version runs when it is saved: the frontend draws a template card and a project card
+with one component. If a template was seeded before previews were stored, the detail
+computes it on read, so the field is always present.
+
+| Case | Status | Body |
+| ---- | ------ | ---- |
+| Slug with an invalid format (`^[a-z0-9-]+$`) | 422 | `{ "detail": "El formato de la plantilla no es válido (debe cumplir ^[a-z0-9-]+$)" }` |
+| Template missing **or** inactive | 404 | `{ "detail": "Plantilla no encontrada" }` |
+| No token / invalid token | 401 | `{ "detail": "Not authenticated" }` |
+
+The slug is validated by the use case, not by a route regex, so an invalid slug answers
+the plain `detail` **string** above — never FastAPI's list-shaped validation body — and
+no database read happens. **Caching:** the response carries
+`Cache-Control: private, max-age=300`, because templates only change when the seed runs;
+`private` keeps an authenticated body out of shared caches. Errors are never cached.
 
 ### Creating a project from a template: `POST /solutions`
 

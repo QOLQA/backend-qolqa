@@ -6,6 +6,11 @@ blind ``Exception``. Authentication failures are further grouped under
 ``AuthException``.
 """
 
+# S4/S14: the body of the 404 raised when a requested template is missing or
+# inactive. Both template-consuming use cases answer the same message, so it
+# lives here instead of being duplicated (or imported across use cases).
+TEMPLATE_NOT_FOUND = 'Plantilla no encontrada'
+
 
 class DomainException(Exception):
     """Base class for every domain error."""

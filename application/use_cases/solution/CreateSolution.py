@@ -39,7 +39,7 @@ from application.use_cases.version.CreateVersion import create_version
 from domain.entities.SolutionEntity import SolutionEntity
 from domain.entities.TemplateEntity import SLUG_PATTERN, TemplateEntity
 from domain.entities.VersionEntity import VersionEntity
-from domain.errors import InvalidTemplateSlug, Missing
+from domain.errors import TEMPLATE_NOT_FOUND, InvalidTemplateSlug, Missing
 from domain.repositories.query.repo import IQueryRepository
 from domain.repositories.solution.repo import ISolutionRepository
 from domain.repositories.template.repo import ITemplateRepository
@@ -50,9 +50,6 @@ logger = logging.getLogger(__name__)
 # S4 ("exactamente el de hoy"): without a template the project is still seeded
 # with these two empty versions, and last_version_saved points at the first.
 DEFAULT_VERSION_DESCRIPTIONS = ('project v1.0', 'project v2.0')
-
-# S4: missing *or* inactive template. The message is the response body.
-TEMPLATE_NOT_FOUND = 'Plantilla no encontrada'
 
 
 async def create_solution(
