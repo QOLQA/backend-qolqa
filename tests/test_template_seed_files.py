@@ -1,13 +1,17 @@
-"""The real template files under ``seeds/templates/`` (S2 + S7 + S11 + S13).
+"""The real template files under ``seeds/templates/`` (S2 + S7 + S11 + S13 + S15).
 
 Every JSON shipped in the repository must load through the domain model and be a
 real template: a normalized/referenced v1, an embedded/denormalized v2, unique
-ids per version, a purpose sentence per version, and queries that fit the model.
-The ``preview`` of a version is computed by the seed and never authored, so the
-files must not carry one. Parametrizing over the directory means a template
-added later is guarded by these tests too.
+ids per version, a purpose sentence per version, and queries written the way the
+user reads them: one natural-language sentence per query, with the collections it
+touches and the words the UI highlights. The ``preview`` of a version is
+computed by the seed and never authored, so the files must not carry one.
+Parametrizing over the directory means a template added later is guarded by
+these tests too.
 """
 import json
+import re
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -37,6 +41,35 @@ def node_names(version) -> list[str]:
 
 def has_nested_nodes(version) -> bool:
     return any(node.nested_nodes for node in nodes(version))
+
+
+# S15: a template query is one sentence the user reads, never a shell snippet.
+SHELL_TOKENS = re.compile(r'[${}()\[\];]')
+SHELL_KEYWORDS = ('db.', 'ObjectId', 'aggregate', 'findOne', 'updateOne')
+
+
+def word_pattern(word: str) -> re.Pattern[str]:
+    """Match ``word`` as a whole word: ``pedido`` must not match inside ``pedidos``."""
+    return re.compile(rf'(?<!\w){re.escape(word)}(?!\w)')
+
+
+def v2_tables(entity: TemplateEntity) -> set[str]:
+    return set(node_names(entity.versions[1]))
+
+
+def favored_version(entity: TemplateEntity, query) -> str:
+    """The S7 split, read from the collections the sentence names.
+
+    ``v2.0`` keeps the related documents as tables of its own, so a query that
+    only names those tables is served inside them. A query that names a table
+    ``v2.0`` does not have (it was embedded or merged away) has to join separate
+    documents: that is the access pattern ``v1.0`` favours.
+    """
+    return 'v2' if set(query.collections) <= v2_tables(entity) else 'v1'
+
+
+def split_by_version(entity: TemplateEntity) -> Counter:
+    return Counter(favored_version(entity, query) for query in entity.queries)
 
 
 @pytest.mark.unit
@@ -119,21 +152,70 @@ class TestEveryTemplateFile:
             assert 'preview' not in version, f'{path.name}: versions[{index}] must not set preview'
 
     @pytest.mark.parametrize('path', SEED_FILES, ids=lambda path: path.name)
-    def test_queries_fit_the_model(self, path):
+    def test_every_query_is_one_natural_language_sentence(self, path):
+        """S15: the user reads the sentence, so the shell syntax must be gone."""
         entity = load_template(path)
-        model = set(node_names(entity.versions[0])) | set(node_names(entity.versions[1]))
 
         assert entity.queries, f'{path.name}: at least one query is required'
         for template_query in entity.queries:
-            assert template_query.full_query.strip()
-            assert template_query.collections, f'{path.name}: a query must name its collections'
-            assert set(template_query.collections) <= model, (
-                f'{path.name}: query collection outside the model '
-                f'({sorted(set(template_query.collections) - model)})'
+            sentence = template_query.full_query
+
+            assert sentence == sentence.strip(), f'{path.name}: untrimmed query {sentence!r}'
+            assert '\n' not in sentence, f'{path.name}: {sentence!r} must be one line'
+            assert sentence.endswith('.') and sentence.count('.') == 1, (
+                f'{path.name}: {sentence!r} must be exactly one sentence'
             )
-            assert template_query.highlighted_words
-            for word in template_query.highlighted_words:
-                assert word in template_query.full_query, f'{path.name}: {word!r} is not in the query'
+            assert sentence[:1].isupper(), f'{path.name}: {sentence!r} must start a sentence'
+            assert len(sentence.split()) >= 5, f'{path.name}: {sentence!r} is not a sentence'
+            assert not SHELL_TOKENS.search(sentence), (
+                f'{path.name}: {sentence!r} still contains shell syntax'
+            )
+            for keyword in SHELL_KEYWORDS:
+                assert keyword not in sentence, (
+                    f'{path.name}: {sentence!r} still mentions {keyword!r}'
+                )
+
+    @pytest.mark.parametrize('path', SEED_FILES, ids=lambda path: path.name)
+    def test_query_collections_are_tables_of_a_version(self, path):
+        entity = load_template(path)
+        tables = set(node_names(entity.versions[0])) | v2_tables(entity)
+
+        for template_query in entity.queries:
+            collections = template_query.collections
+
+            assert collections, f'{path.name}: a query must name its collections'
+            assert len(collections) == len(set(collections)), (
+                f'{path.name}: {collections} repeats a collection'
+            )
+            assert set(collections) <= tables, (
+                f'{path.name}: query collection outside the model '
+                f'({sorted(set(collections) - tables)})'
+            )
+
+    @pytest.mark.parametrize('path', SEED_FILES, ids=lambda path: path.name)
+    def test_queries_favour_both_versions(self, path):
+        """S7: each template must show queries that fit v1 and queries that fit v2."""
+        entity = load_template(path)
+        split = split_by_version(entity)
+
+        assert split['v1'] >= 1, f'{path.name}: no query needs the normalized v1 ({dict(split)})'
+        assert split['v2'] >= 1, f'{path.name}: no query uses the embedded v2 ({dict(split)})'
+        assert split['v1'] + split['v2'] == len(entity.queries)
+
+    @pytest.mark.parametrize('path', SEED_FILES, ids=lambda path: path.name)
+    def test_highlighted_words_are_words_of_their_sentence(self, path):
+        entity = load_template(path)
+
+        for template_query in entity.queries:
+            words = template_query.highlighted_words
+
+            assert words, f'{path.name}: every query highlights its key words'
+            assert len(words) == len(set(words)), f'{path.name}: {words} repeats a word'
+            for word in words:
+                assert ' ' not in word, f'{path.name}: {word!r} is not a single word'
+                assert word_pattern(word).search(template_query.full_query), (
+                    f'{path.name}: {word!r} is not a word of {template_query.full_query!r}'
+                )
 
 
 @pytest.mark.unit
@@ -188,13 +270,14 @@ class TestEcommerceTemplate:
         assert [nested.name for nested in customers.nested_nodes] == ['addresses']
 
     def test_ships_six_queries_split_between_both_versions(self, entity):
+        split = split_by_version(entity)
+
         assert len(entity.queries) == 6
-
-        orders_only = [q for q in entity.queries if q.collections == ['orders']]
-        other_collections = [q for q in entity.queries if q.collections != ['orders']]
-
-        assert len(orders_only) == 3, 'v2-favouring reads must stay inside orders'
-        assert len(other_collections) == 3, 'v1-favouring queries must touch separate collections'
+        # v2.0: order detail, dispatch board and a customer's orders are answered
+        # by the embedded order document.
+        assert split['v2'] == 3, f'the embedded v2 must answer three reads, got {dict(split)}'
+        # v1.0: products, order_items and payments stay separate, so these join.
+        assert split['v1'] == 3, f'the normalized v1 must answer three reads, got {dict(split)}'
 
 
 @pytest.mark.unit
@@ -257,17 +340,13 @@ class TestTravelAgencyTemplate:
         assert {nested.name for nested in customers.nested_nodes} == {'recent_bookings'}
 
     def test_ships_five_queries_split_between_both_versions(self, entity):
+        split = split_by_version(entity)
+
         assert len(entity.queries) == 5
-
-        joined = [q for q in entity.queries if len(q.collections) > 1]
-        bookings_only = [q for q in entity.queries if q.collections == ['bookings']]
-        destinations_only = [q for q in entity.queries if q.collections == ['destinations']]
-        packages_only = [q for q in entity.queries if q.collections == ['packages']]
-
-        assert len(joined) == 2, 'v1-favouring reads must join separate documents'
-        assert len(bookings_only) == 1, 'v2-favouring reads must stay inside bookings'
-        assert len(destinations_only) == 1, 'v2-favouring reads must stay inside destinations'
-        assert len(packages_only) == 1, 'updating a package is a single write in v1'
+        # v2.0: the booking detail and the destination page come from one document.
+        assert split['v2'] == 2, f'the embedded v2 must answer two reads, got {dict(split)}'
+        # v1.0: the two joins plus packages, which v2.0 only keeps as a snapshot.
+        assert split['v1'] == 3, f'the normalized v1 must answer three reads, got {dict(split)}'
 
 
 @pytest.mark.unit
@@ -324,17 +403,13 @@ class TestBlogCmsTemplate:
         assert [nested.name for nested in categories.nested_nodes] == ['top_posts']
 
     def test_ships_six_queries_split_between_both_versions(self, entity):
+        split = split_by_version(entity)
+
         assert len(entity.queries) == 6
-
-        joined = [q for q in entity.queries if len(q.collections) > 1]
-        posts_only = [q for q in entity.queries if q.collections == ['posts']]
-        comments_only = [q for q in entity.queries if q.collections == ['comments']]
-        categories_only = [q for q in entity.queries if q.collections == ['categories']]
-
-        assert len(joined) == 3, 'v1-favouring reads must join separate documents'
-        assert len(posts_only) == 1, 'v2 renders the article page from one document'
-        assert len(comments_only) == 1, 'v2 keeps the comment thread with its author'
-        assert len(categories_only) == 1, 'v2 renders the category landing from one document'
+        # v2.0: article page, comment thread and category landing, one document each.
+        assert split['v2'] == 3, f'the embedded v2 must answer three reads, got {dict(split)}'
+        # v1.0: authors and post_tags stay separate, so these three join.
+        assert split['v1'] == 3, f'the normalized v1 must answer three reads, got {dict(split)}'
 
 
 @pytest.mark.unit
@@ -390,14 +465,10 @@ class TestRestaurantTemplate:
         assert [nested.name for nested in customers.nested_nodes] == ['last_orders']
 
     def test_ships_six_queries_split_between_both_versions(self, entity):
+        split = split_by_version(entity)
+
         assert len(entity.queries) == 6
-
-        joined = [q for q in entity.queries if len(q.collections) > 1]
-        orders_only = [q for q in entity.queries if q.collections == ['orders']]
-        customers_only = [q for q in entity.queries if q.collections == ['customers']]
-        dishes_only = [q for q in entity.queries if q.collections == ['dishes']]
-
-        assert len(joined) == 2, 'v1-favouring reads must join separate documents'
-        assert len(orders_only) == 2, 'v2-favouring reads must stay inside orders'
-        assert len(customers_only) == 1, 'v2 keeps a customer history with its orders'
-        assert len(dishes_only) == 1, 'updating a dish is a single write in v1'
+        # v2.0: two order reads and the customer history live in one document.
+        assert split['v2'] == 3, f'the embedded v2 must answer three reads, got {dict(split)}'
+        # v1.0: order_items and tables stay separate, so these join or write there.
+        assert split['v1'] == 3, f'the normalized v1 must answer three reads, got {dict(split)}'

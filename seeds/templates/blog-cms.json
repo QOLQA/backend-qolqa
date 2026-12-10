@@ -272,34 +272,34 @@
   ],
   "queries": [
     {
-      "full_query": "db.posts.aggregate([\n  { $match: { status: \"published\" } },\n  {\n    $lookup: {\n      from: \"users\",\n      localField: \"author_id\",\n      foreignField: \"_id\",\n      as: \"author\"\n    }\n  },\n  {\n    $lookup: {\n      from: \"categories\",\n      localField: \"category_id\",\n      foreignField: \"_id\",\n      as: \"category\"\n    }\n  },\n  { $unwind: \"$author\" },\n  { $unwind: \"$category\" },\n  { $sort: { published_at: -1 } },\n  { $limit: 10 }\n])",
+      "full_query": "Listar las publicaciones publicadas con su autor y su categoría para la portada.",
       "collections": ["posts", "users", "categories"],
-      "highlighted_words": ["$lookup", "$unwind", "$sort", "$limit"]
+      "highlighted_words": ["publicaciones", "autor", "categoría"]
     },
     {
-      "full_query": "db.comments.aggregate([\n  { $group: { _id: \"$author_id\", comments: { $sum: 1 } } },\n  {\n    $lookup: {\n      from: \"users\",\n      localField: \"_id\",\n      foreignField: \"_id\",\n      as: \"author\"\n    }\n  },\n  { $unwind: \"$author\" },\n  { $sort: { comments: -1 } },\n  { $limit: 5 }\n])",
+      "full_query": "Calcular el ranking de los autores con más comentarios en el blog.",
       "collections": ["comments", "users"],
-      "highlighted_words": ["$group", "$lookup", "$unwind", "$limit"]
+      "highlighted_words": ["autores", "comentarios"]
     },
     {
-      "full_query": "db.post_tags.aggregate([\n  { $match: { tag_id: ObjectId(\"6503c3d4e5f60718293001\") } },\n  {\n    $lookup: {\n      from: \"posts\",\n      localField: \"post_id\",\n      foreignField: \"_id\",\n      as: \"post\"\n    }\n  },\n  { $unwind: \"$post\" },\n  { $match: { \"post.status\": \"published\" } },\n  { $sort: { \"post.published_at\": -1 } }\n])",
+      "full_query": "Buscar las publicaciones de una etiqueta ordenadas por fecha de publicación.",
       "collections": ["post_tags", "posts"],
-      "highlighted_words": ["$lookup", "$unwind", "post.status"]
+      "highlighted_words": ["publicaciones", "etiqueta", "fecha"]
     },
     {
-      "full_query": "db.posts.findOne(\n  { slug: \"clean-architecture-en-practica\" },\n  { title: 1, author: 1, category: 1, tags: 1, recent_comments: 1 }\n)",
+      "full_query": "Abrir la página de un artículo con su autor, su categoría, sus etiquetas y los comentarios recientes.",
       "collections": ["posts"],
-      "highlighted_words": ["findOne", "posts", "recent_comments"]
+      "highlighted_words": ["artículo", "autor", "categoría", "etiquetas", "comentarios"]
     },
     {
-      "full_query": "db.comments.find(\n  { post_id: ObjectId(\"6503c3d4e5f60718293002\") },\n  { post_id: 1, author: 1, body: 1, replies: 1, created_at: 1 }\n).sort({ created_at: -1 })",
+      "full_query": "Mostrar el hilo de comentarios de una publicación con el autor y las respuestas.",
       "collections": ["comments"],
-      "highlighted_words": ["find", "comments", "replies"]
+      "highlighted_words": ["comentarios", "publicación", "autor", "respuestas"]
     },
     {
-      "full_query": "db.categories.findOne(\n  { slug: \"arquitectura\" },\n  { name: 1, description: 1, top_posts: 1 }\n)",
+      "full_query": "Ver la portada de una categoría con sus publicaciones más leídas.",
       "collections": ["categories"],
-      "highlighted_words": ["findOne", "categories", "top_posts"]
+      "highlighted_words": ["categoría", "publicaciones"]
     }
   ]
 }

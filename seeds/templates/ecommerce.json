@@ -220,34 +220,34 @@
   ],
   "queries": [
     {
-      "full_query": "db.products.updateOne(\n  { sku: \"SKU-1001\" },\n  { $set: { unit_price: 189.9 } }\n)",
+      "full_query": "Ver el detalle de un pedido con sus ítems, su cliente y su pago en una sola lectura.",
+      "collections": ["orders"],
+      "highlighted_words": ["pedido", "ítems", "cliente", "pago"]
+    },
+    {
+      "full_query": "Listar los pedidos entregados y pagados del mes para el tablero de despacho.",
+      "collections": ["orders"],
+      "highlighted_words": ["pedidos", "entregados", "pagados"]
+    },
+    {
+      "full_query": "Obtener los pedidos de un cliente con sus productos.",
+      "collections": ["orders", "customers"],
+      "highlighted_words": ["pedidos", "cliente", "productos"]
+    },
+    {
+      "full_query": "Actualizar el precio unitario de un producto por su código SKU.",
       "collections": ["products"],
-      "highlighted_words": ["updateOne", "products", "unit_price"]
+      "highlighted_words": ["precio", "producto"]
     },
     {
-      "full_query": "db.customers.updateOne(\n  { _id: ObjectId(\"6501a1b2c3d4e5f60718293a\") },\n  { $set: { email: \"nuevo.correo@example.com\" } }\n)",
-      "collections": ["customers"],
-      "highlighted_words": ["updateOne", "customers", "email"]
-    },
-    {
-      "full_query": "db.order_items.aggregate([\n  {\n    $group: {\n      _id: \"$product_id\",\n      units: { $sum: \"$quantity\" },\n      revenue: { $sum: \"$line_total\" }\n    }\n  },\n  {\n    $lookup: {\n      from: \"products\",\n      localField: \"_id\",\n      foreignField: \"_id\",\n      as: \"product\"\n    }\n  },\n  { $unwind: \"$product\" },\n  { $sort: { revenue: -1 } }\n])",
+      "full_query": "Calcular el ranking de productos más vendidos a partir de los ítems de pedido.",
       "collections": ["order_items", "products"],
-      "highlighted_words": ["$group", "$lookup", "$unwind", "$sort"]
+      "highlighted_words": ["productos", "ítems", "pedido"]
     },
     {
-      "full_query": "db.orders.findOne({ _id: ObjectId(\"6501a1b2c3d4e5f60718293b\") })",
-      "collections": ["orders"],
-      "highlighted_words": ["findOne", "orders"]
-    },
-    {
-      "full_query": "db.orders.find({ \"customer.customer_id\": ObjectId(\"6501a1b2c3d4e5f60718293c\") })\n  .sort({ ordered_at: -1 })",
-      "collections": ["orders"],
-      "highlighted_words": ["find", "customer.customer_id", "sort"]
-    },
-    {
-      "full_query": "db.orders.find(\n  { status: \"delivered\", \"payment.status\": \"paid\" },\n  { customer: 1, payment: 1, ordered_at: 1, total: 1 }\n)",
-      "collections": ["orders"],
-      "highlighted_words": ["find", "payment.status", "status"]
+      "full_query": "Buscar los pedidos con pago rechazado para reintentar el cobro.",
+      "collections": ["orders", "payments"],
+      "highlighted_words": ["pedidos", "pago", "rechazado"]
     }
   ]
 }

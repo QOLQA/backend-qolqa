@@ -232,34 +232,34 @@
   ],
   "queries": [
     {
-      "full_query": "db.order_items.aggregate([\n  {\n    $lookup: {\n      from: \"dishes\",\n      localField: \"dish_id\",\n      foreignField: \"_id\",\n      as: \"dish\"\n    }\n  },\n  { $unwind: \"$dish\" },\n  {\n    $group: {\n      _id: \"$dish.category\",\n      units: { $sum: \"$quantity\" },\n      revenue: { $sum: \"$line_total\" }\n    }\n  },\n  { $sort: { revenue: -1 } }\n])",
+      "full_query": "Agrupar los ítems de pedido por categoría de plato para ver qué se vende más.",
       "collections": ["order_items", "dishes"],
-      "highlighted_words": ["$lookup", "$unwind", "$group", "$sort"]
+      "highlighted_words": ["ítems", "categoría", "plato"]
     },
     {
-      "full_query": "db.orders.aggregate([\n  { $match: { status: \"open\" } },\n  {\n    $lookup: {\n      from: \"tables\",\n      localField: \"table_id\",\n      foreignField: \"_id\",\n      as: \"table\"\n    }\n  },\n  {\n    $lookup: {\n      from: \"customers\",\n      localField: \"customer_id\",\n      foreignField: \"_id\",\n      as: \"customer\"\n    }\n  },\n  { $unwind: \"$table\" },\n  { $unwind: \"$customer\" },\n  { $sort: { ordered_at: 1 } }\n])",
+      "full_query": "Listar los pedidos abiertos con su mesa y su cliente para el salón.",
       "collections": ["orders", "tables", "customers"],
-      "highlighted_words": ["$lookup", "$unwind", "ordered_at"]
+      "highlighted_words": ["pedidos", "mesa", "cliente"]
     },
     {
-      "full_query": "db.dishes.updateOne(\n  { name: \"Lomo saltado\" },\n  { $set: { price: 32.9 } }\n)",
-      "collections": ["dishes"],
-      "highlighted_words": ["updateOne", "dishes", "price"]
-    },
-    {
-      "full_query": "db.orders.findOne(\n  { _id: ObjectId(\"6504d4e5f60718293001\") },\n  { status: 1, table: 1, customer: 1, items: 1, total: 1 }\n)",
+      "full_query": "Ver la cuenta de un pedido con su cliente, su mesa y sus ítems en un solo documento.",
       "collections": ["orders"],
-      "highlighted_words": ["findOne", "orders", "items"]
+      "highlighted_words": ["cuenta", "pedido", "cliente", "mesa", "ítems"]
     },
     {
-      "full_query": "db.orders.find(\n  { status: \"open\", \"items.category\": \"postres\" },\n  { \"table.number\": 1, items: 1 }\n).sort({ ordered_at: 1 })",
+      "full_query": "Filtrar los pedidos abiertos que incluyen un postre para el pase de cocina.",
       "collections": ["orders"],
-      "highlighted_words": ["find", "items.category", "table.number"]
+      "highlighted_words": ["pedidos", "abiertos", "postre"]
     },
     {
-      "full_query": "db.customers.findOne(\n  { phone: \"+51 987 654 321\" },\n  { full_name: 1, email: 1, last_orders: 1 }\n)",
+      "full_query": "Consultar el histórico de un cliente con sus últimos pedidos por su teléfono.",
       "collections": ["customers"],
-      "highlighted_words": ["findOne", "customers", "last_orders"]
+      "highlighted_words": ["histórico", "cliente", "pedidos", "teléfono"]
+    },
+    {
+      "full_query": "Recalcular los totales de los pedidos a partir de los ítems de pedido.",
+      "collections": ["order_items", "orders"],
+      "highlighted_words": ["totales", "pedidos", "ítems"]
     }
   ]
 }

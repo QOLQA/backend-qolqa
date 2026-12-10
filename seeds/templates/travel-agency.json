@@ -265,29 +265,29 @@
   ],
   "queries": [
     {
-      "full_query": "db.bookings.aggregate([\n  { $match: { status: \"confirmed\" } },\n  {\n    $lookup: {\n      from: \"packages\",\n      localField: \"package_id\",\n      foreignField: \"_id\",\n      as: \"package\"\n    }\n  },\n  { $unwind: \"$package\" },\n  {\n    $lookup: {\n      from: \"destinations\",\n      localField: \"package.destination_id\",\n      foreignField: \"_id\",\n      as: \"destination\"\n    }\n  },\n  { $unwind: \"$destination\" },\n  {\n    $group: {\n      _id: \"$destination.name\",\n      bookings: { $sum: 1 },\n      revenue: { $sum: \"$total\" }\n    }\n  },\n  { $sort: { revenue: -1 } }\n])",
+      "full_query": "Agrupar las reservas confirmadas por destino del paquete para comparar los ingresos.",
       "collections": ["bookings", "packages", "destinations"],
-      "highlighted_words": ["$lookup", "$unwind", "$group", "$sort"]
+      "highlighted_words": ["reservas", "destino", "paquete", "ingresos"]
     },
     {
-      "full_query": "db.packages.aggregate([\n  { $match: { destination_id: ObjectId(\"6502b2c3d4e5f60718293001\") } },\n  {\n    $lookup: {\n      from: \"bookings\",\n      localField: \"_id\",\n      foreignField: \"package_id\",\n      as: \"bookings\"\n    }\n  },\n  { $unwind: \"$bookings\" },\n  { $sort: { \"bookings.booked_at\": -1 } }\n])",
+      "full_query": "Listar los paquetes de un destino con sus reservas más recientes.",
       "collections": ["packages", "bookings"],
-      "highlighted_words": ["$lookup", "$unwind", "bookings.booked_at"]
+      "highlighted_words": ["paquetes", "destino", "reservas"]
     },
     {
-      "full_query": "db.packages.updateOne(\n  { code: \"PKG-CUSCO-05\" },\n  { $set: { base_price: 899.0 } }\n)",
-      "collections": ["packages"],
-      "highlighted_words": ["updateOne", "packages", "base_price"]
-    },
-    {
-      "full_query": "db.bookings.findOne(\n  { _id: ObjectId(\"6502b2c3d4e5f60718293101\") },\n  { status: 1, customer: 1, package_snapshot: 1, travelers: 1, payment: 1 }\n)",
+      "full_query": "Abrir la reserva con el paquete, el cliente, los viajeros y el pago dentro del mismo documento.",
       "collections": ["bookings"],
-      "highlighted_words": ["findOne", "bookings", "package_snapshot"]
+      "highlighted_words": ["reserva", "paquete", "cliente", "viajeros", "pago"]
     },
     {
-      "full_query": "db.destinations.findOne(\n  { name: \"Cusco\" },\n  { name: 1, country: 1, featured_packages: 1 }\n)",
+      "full_query": "Ver el detalle de un destino con sus paquetes destacados y sus hoteles.",
       "collections": ["destinations"],
-      "highlighted_words": ["findOne", "destinations", "featured_packages"]
+      "highlighted_words": ["destino", "paquetes", "hoteles"]
+    },
+    {
+      "full_query": "Actualizar el precio base de un paquete por su código.",
+      "collections": ["packages"],
+      "highlighted_words": ["precio", "paquete"]
     }
   ]
 }
