@@ -6,6 +6,11 @@ blind ``Exception``. Authentication failures are further grouped under
 ``AuthException``.
 """
 
+# S4/S14: the body of the 404 raised when a requested template is missing or
+# inactive. Both template-consuming use cases answer the same message, so it
+# lives here instead of being duplicated (or imported across use cases).
+TEMPLATE_NOT_FOUND = 'Plantilla no encontrada'
+
 
 class DomainException(Exception):
     """Base class for every domain error."""
@@ -38,6 +43,20 @@ class Forbidden(DomainException):
     """Raised when an authenticated user attempts an action they do not own or are not allowed to perform."""
 
     def __init__(self, msg: str) -> None:
+        self.msg = msg
+
+
+class InvalidTemplateSlug(DomainException):
+    """Raised when the requested ``template`` slug does not match ^[a-z0-9-]+$.
+
+    The HTTP contract for this rule is 422 (S4), not the 400 ``Format`` maps to:
+    the presentation exception handlers register this class explicitly.
+    """
+
+    def __init__(
+        self,
+        msg: str = "El formato de la plantilla no es válido (debe cumplir ^[a-z0-9-]+$)",
+    ) -> None:
         self.msg = msg
 
 

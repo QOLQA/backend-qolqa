@@ -9,10 +9,17 @@ generates the id (str(ObjectId())).
 Regression 2 — default versions: a new solution is seeded with exactly two
 empty versions described "project v1.0" and "project v2.0", and
 ``last_version_saved`` points at the first one.
+
+S4/S8 — no template is the legacy path: the orchestration that used to live in
+``infra/presentation/routers/solution.py`` now lives in the ``CreateSolution``
+use case, and the response body plus the stored rows must stay exactly the ones
+main produced before the templates feature (the differential pin below, captured
+against the pre-refactor code).
 """
 
+from contextlib import contextmanager
 from datetime import UTC, datetime
-from typing import ClassVar
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -25,13 +32,60 @@ from domain.entities.SolutionEntity import SolutionEntity
 
 DEFAULT_VERSION_DESCRIPTIONS = ["project v1.0", "project v2.0"]
 
+SOLUTION_REPO = "infra.persistence.repositories.SolutionRepositoryImpl"
+VERSION_REPO = "infra.persistence.repositories.VersionRepositoryImpl"
+QUERY_REPO = "infra.persistence.repositories.QueryRepositoryImpl"
+TEMPLATE_REPO = "infra.persistence.repositories.TemplateRepositoryImpl"
 
-def _command() -> CreateSolutionCommand:
+# The exact POST /solutions body produced before the templates feature (S4).
+SOLUTION_BODY_KEYS = [
+    "_id",
+    "name",
+    "user_id",
+    "last_version_saved",
+    "src_img",
+    "last_updated_at",
+    "versions",
+    "preview",
+]
+
+EMPTY_PREVIEW = {"nodes": [], "edges": [], "total_nodes": 0}
+
+OWNER_ID = "6b09c552ff7a9c76e52aa22a"
+
+
+def _command(template: str | None = None) -> CreateSolutionCommand:
     return CreateSolutionCommand(
         name="Mi Solución",
-        user_id="6b09c552ff7a9c76e52aa22a",
+        user_id=OWNER_ID,
         last_version_saved="v1",
         src_img="http://example.com/img.png",
+        template=template,
+    )
+
+
+def fake_repositories(owner_id: str = OWNER_ID) -> SimpleNamespace:
+    """Repository-level doubles for the use case (no Motor, no FastAPI).
+
+    ``create_version`` re-reads the solution to check ownership, so the solution
+    double answers any id with an owned entity; every save returns the entity it
+    was given, like the real implementation does for a fresh row.
+    """
+    solution_repo = AsyncMock()
+    solution_repo.save.side_effect = lambda entity: entity
+    solution_repo.get_by_id.side_effect = lambda solution_id: SolutionEntity(
+        id=solution_id, name="Test Solution", user_id=owner_id
+    )
+    version_repo = AsyncMock()
+    version_repo.save.side_effect = lambda entity: entity
+    query_repo = AsyncMock()
+    query_repo.save.side_effect = lambda entity: entity
+    template_repo = AsyncMock()
+    return SimpleNamespace(
+        solution=solution_repo,
+        version=version_repo,
+        query=query_repo,
+        template=template_repo,
     )
 
 
@@ -40,42 +94,43 @@ class TestCreateSolutionUseCase:
 
     @pytest.mark.asyncio
     async def test_create_solution_generates_valid_objectid(self):
-        mock_repo = AsyncMock()
-        mock_repo.save = AsyncMock(side_effect=lambda entity: entity)
+        repos = fake_repositories()
 
-        entity = await create_solution(mock_repo, _command())
+        result = await create_solution(
+            repos.solution, _command(), repos.version, repos.query, repos.template
+        )
 
         # The id must be a valid, non-empty ObjectId string (factory + repo
         # re-fetch both require it)
-        assert entity.id
-        assert ObjectId.is_valid(entity.id)
-        assert entity.name == "Mi Solución"
-        mock_repo.save.assert_awaited_once()
+        assert result.solution.id
+        assert ObjectId.is_valid(result.solution.id)
+        assert result.solution.name == "Mi Solución"
+        repos.solution.save.assert_awaited()
 
     @pytest.mark.asyncio
     async def test_create_solution_returns_persisted_entity(self):
         marker_created_at = datetime.now(UTC)
+        persisted = SolutionEntity(
+            id=str(ObjectId()),
+            name="Mi Solución",
+            user_id="6b09c552ff7a9c76e52aa22a",
+            last_version_saved="v1",
+            src_img="http://example.com/img.png",
+            last_updated_at=marker_created_at,
+            versions=[],
+        )
+        repos = fake_repositories()
+        repos.solution.save.side_effect = [persisted, persisted]
 
-        class _Persisted:
-            id = str(ObjectId())
-            name = "Mi Solución"
-            user_id = "6b09c552ff7a9c76e52aa22a"
-            last_version_saved = "v1"
-            src_img = "http://example.com/img.png"
-            last_updated_at = marker_created_at
-            versions: ClassVar[list] = []
+        result = await create_solution(
+            repos.solution, _command(), repos.version, repos.query, repos.template
+        )
 
-        persisted = _Persisted()
-        mock_repo = AsyncMock()
-        mock_repo.save = AsyncMock(return_value=persisted)
-
-        entity = await create_solution(mock_repo, _command())
-
-        assert entity is persisted
+        assert result.solution is persisted
 
     @pytest.mark.asyncio
     async def test_create_solution_still_rejects_empty_name(self):
-        mock_repo = AsyncMock()
+        repos = fake_repositories()
         command = CreateSolutionCommand(
             name="  ",
             user_id="6b09c552ff7a9c76e52aa22a",
@@ -83,8 +138,134 @@ class TestCreateSolutionUseCase:
             src_img="http://example.com/img.png",
         )
         with pytest.raises(ValueError):
-            await create_solution(mock_repo, command)
-        mock_repo.save.assert_not_awaited()
+            await create_solution(
+                repos.solution, command, repos.version, repos.query, repos.template
+            )
+        repos.solution.save.assert_not_awaited()
+
+
+@pytest.mark.unit
+class TestCreateSolutionWithoutTemplateOrchestration:
+    """S8: the default-versions orchestration lives in the use case, not the router."""
+
+    @pytest.mark.asyncio
+    async def test_creates_the_two_empty_versions_and_points_at_the_first(self):
+        repos = fake_repositories()
+
+        result = await create_solution(
+            repos.solution, _command(), repos.version, repos.query, repos.template
+        )
+
+        saved_versions = [call.args[0] for call in repos.version.save.await_args_list]
+        assert [version.description for version in saved_versions] == DEFAULT_VERSION_DESCRIPTIONS
+        for saved_version in saved_versions:
+            assert saved_version.submodels == []
+            assert saved_version.solution_id == result.solution.id
+
+        assert result.solution.last_version_saved == saved_versions[0].id
+        assert result.solution.preview.to_dict() == EMPTY_PREVIEW
+        assert result.versions_count == 2
+        assert result.queries_count == 0
+        assert result.template_slug is None
+
+        # No queries and no template lookup on the legacy path.
+        repos.query.save.assert_not_awaited()
+        repos.template.get_active_by_slug.assert_not_awaited()
+
+
+@contextmanager
+def mocked_repositories(owner_id: str):
+    """Repository-level doubles for POST /solutions (never Motor level).
+
+    ``create_version`` re-reads the solution to check ownership, so the solution
+    double answers any id with an owned entity; every save returns the entity it
+    was given, like the real implementation does for a fresh row.
+    """
+    with patch(f"{SOLUTION_REPO}.save", new_callable=AsyncMock) as save_solution, patch(
+        f"{SOLUTION_REPO}.get_by_id", new_callable=AsyncMock
+    ) as get_solution, patch(
+        f"{VERSION_REPO}.save", new_callable=AsyncMock
+    ) as save_version, patch(
+        f"{QUERY_REPO}.save", new_callable=AsyncMock
+    ) as save_query, patch(
+        f"{TEMPLATE_REPO}.get_active_by_slug", new_callable=AsyncMock
+    ) as get_template:
+        save_solution.side_effect = lambda entity: entity
+        get_solution.side_effect = lambda solution_id: SolutionEntity(
+            id=solution_id, name="Test Solution", user_id=owner_id
+        )
+        save_version.side_effect = lambda entity: entity
+        save_query.side_effect = lambda entity: entity
+        yield SimpleNamespace(
+            save_solution=save_solution,
+            get_solution=get_solution,
+            save_version=save_version,
+            save_query=save_query,
+            get_template=get_template,
+        )
+
+
+@pytest.mark.integration
+class TestPostSolutionsWithoutTemplateIsUnchanged:
+    """S4 + S6.2: absent, null, empty or blank ``template`` keeps today's contract.
+
+    Differential pin: the whole body (keys, order and values) and the stored
+    rows are captured from the pre-refactor endpoint, so any drift introduced
+    while moving the orchestration into the use case fails here.
+    """
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "extra_payload",
+        [{}, {"template": None}, {"template": ""}, {"template": "   "}],
+        ids=["absent", "null", "empty", "blank"],
+    )
+    async def test_body_and_stored_state_are_the_pre_templates_ones(
+        self, authenticated_client, mock_user, extra_payload
+    ):
+        with mocked_repositories(str(mock_user.id)) as mocks:
+            response = await authenticated_client.post(
+                "/solutions", json={"name": "Nuevo proyecto", **extra_payload}
+            )
+
+        assert response.status_code == status.HTTP_201_CREATED
+        body = response.json()
+
+        # Same keys, same order, no template counters.
+        assert list(body) == SOLUTION_BODY_KEYS
+
+        new_solution_id = body["_id"]
+        saved_versions = [call.args[0] for call in mocks.save_version.await_args_list]
+        first_version_id = saved_versions[0].id
+
+        # Byte-for-byte the same body (only the timestamp is dynamic).
+        assert {key: value for key, value in body.items() if key != "last_updated_at"} == {
+            "_id": new_solution_id,
+            "name": "Nuevo proyecto",
+            "user_id": str(mock_user.id),
+            "last_version_saved": first_version_id,
+            "src_img": "",
+            "versions": [],
+            "preview": EMPTY_PREVIEW,
+        }
+        assert datetime.fromisoformat(body["last_updated_at"]).tzinfo is not None
+
+        # Same stored rows: one solution (+ the preview refresh) and exactly two
+        # empty default versions; no queries and no template read at all.
+        assert mocks.save_solution.await_count == 2
+        assert [version.description for version in saved_versions] == DEFAULT_VERSION_DESCRIPTIONS
+        for saved_version in saved_versions:
+            assert saved_version.submodels == []
+            assert saved_version.solution_id == new_solution_id
+            assert ObjectId.is_valid(saved_version.id)
+        assert saved_versions[0].id != saved_versions[1].id
+        assert mocks.save_query.await_count == 0
+        mocks.get_template.assert_not_awaited()
+
+        last_saved = mocks.save_solution.await_args_list[-1].args[0]
+        assert last_saved.id == new_solution_id
+        assert last_saved.last_version_saved == first_version_id
+        assert last_saved.preview.to_dict() == EMPTY_PREVIEW
 
 
 @pytest.mark.integration

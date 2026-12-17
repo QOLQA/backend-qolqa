@@ -1,0 +1,293 @@
+{
+  "slug": "travel-agency",
+  "name": "Agencia de turismo",
+  "description": "Paquetes, destinos, reservas y clientes",
+  "order": 2,
+  "is_active": true,
+  "versions": [
+    {
+      "description": "project v1.0",
+      "purpose": "Normalizada: reservas, paquetes, destinos y pagos en colecciones separadas unidas por referencias.",
+      "submodels": [
+        {
+          "nodes": [
+            {
+              "id": "v1-customers",
+              "name": "customers",
+              "type": "entity",
+              "position": { "x": 80, "y": 60 },
+              "cols": [
+                { "id": "v1-customers-id", "name": "id", "type": "PK" },
+                { "id": "v1-customers-full-name", "name": "full_name", "type": "string" },
+                { "id": "v1-customers-email", "name": "email", "type": "string" },
+                { "id": "v1-customers-phone", "name": "phone", "type": "string" },
+                { "id": "v1-customers-created-at", "name": "created_at", "type": "datetime" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-bookings",
+              "name": "bookings",
+              "type": "entity",
+              "position": { "x": 528, "y": 60 },
+              "cols": [
+                { "id": "v1-bookings-id", "name": "id", "type": "PK" },
+                { "id": "v1-bookings-customer-id", "name": "customer_id", "type": "ref" },
+                { "id": "v1-bookings-package-id", "name": "package_id", "type": "ref" },
+                { "id": "v1-bookings-status", "name": "status", "type": "string" },
+                { "id": "v1-bookings-travelers", "name": "travelers", "type": "int" },
+                { "id": "v1-bookings-booked-at", "name": "booked_at", "type": "datetime" },
+                { "id": "v1-bookings-total", "name": "total", "type": "decimal" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-payments",
+              "name": "payments",
+              "type": "entity",
+              "position": { "x": 976, "y": 60 },
+              "cols": [
+                { "id": "v1-payments-id", "name": "id", "type": "PK" },
+                { "id": "v1-payments-booking-id", "name": "booking_id", "type": "ref" },
+                { "id": "v1-payments-method", "name": "method", "type": "string" },
+                { "id": "v1-payments-status", "name": "status", "type": "string" },
+                { "id": "v1-payments-amount", "name": "amount", "type": "decimal" },
+                { "id": "v1-payments-paid-at", "name": "paid_at", "type": "datetime" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-packages",
+              "name": "packages",
+              "type": "entity",
+              "position": { "x": 80, "y": 622 },
+              "cols": [
+                { "id": "v1-packages-id", "name": "id", "type": "PK" },
+                { "id": "v1-packages-code", "name": "code", "type": "string" },
+                { "id": "v1-packages-name", "name": "name", "type": "string" },
+                { "id": "v1-packages-destination-id", "name": "destination_id", "type": "ref" },
+                { "id": "v1-packages-start-date", "name": "start_date", "type": "datetime" },
+                { "id": "v1-packages-end-date", "name": "end_date", "type": "datetime" },
+                { "id": "v1-packages-base-price", "name": "base_price", "type": "decimal" },
+                { "id": "v1-packages-capacity", "name": "capacity", "type": "int" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-destinations",
+              "name": "destinations",
+              "type": "entity",
+              "position": { "x": 528, "y": 622 },
+              "cols": [
+                { "id": "v1-destinations-id", "name": "id", "type": "PK" },
+                { "id": "v1-destinations-name", "name": "name", "type": "string" },
+                { "id": "v1-destinations-country", "name": "country", "type": "string" },
+                { "id": "v1-destinations-city", "name": "city", "type": "string" },
+                { "id": "v1-destinations-season", "name": "season", "type": "string" }
+              ],
+              "nested_nodes": []
+            }
+          ],
+          "edges": [
+            {
+              "id": "v1-edge-customers-bookings",
+              "source": "v1-customers",
+              "target": "v1-bookings",
+              "cardinality": "1 ... N"
+            },
+            {
+              "id": "v1-edge-packages-bookings",
+              "source": "v1-packages",
+              "target": "v1-bookings",
+              "cardinality": "1 ... N"
+            },
+            {
+              "id": "v1-edge-bookings-payments",
+              "source": "v1-bookings",
+              "target": "v1-payments",
+              "cardinality": "1 ... N"
+            },
+            {
+              "id": "v1-edge-destinations-packages",
+              "source": "v1-destinations",
+              "target": "v1-packages",
+              "cardinality": "1 ... N"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "description": "project v2.0",
+      "purpose": "Desnormalizada: cada reserva guarda la copia del paquete, el cliente, los viajeros y el pago.",
+      "submodels": [
+        {
+          "nodes": [
+            {
+              "id": "v2-bookings",
+              "name": "bookings",
+              "type": "entity",
+              "position": { "x": 80, "y": 60 },
+              "cols": [
+                { "id": "v2-bookings-id", "name": "id", "type": "PK" },
+                { "id": "v2-bookings-status", "name": "status", "type": "string" },
+                { "id": "v2-bookings-travelers", "name": "travelers", "type": "int" },
+                { "id": "v2-bookings-booked-at", "name": "booked_at", "type": "datetime" },
+                { "id": "v2-bookings-total", "name": "total", "type": "decimal" }
+              ],
+              "nested_nodes": [
+                {
+                  "id": "v2-bookings-package-snapshot",
+                  "name": "package_snapshot",
+                  "cols": [
+                    { "id": "v2-bookings-package-snapshot-package-id", "name": "package_id", "type": "ref" },
+                    { "id": "v2-bookings-package-snapshot-code", "name": "code", "type": "string" },
+                    { "id": "v2-bookings-package-snapshot-package-name", "name": "package_name", "type": "string" },
+                    { "id": "v2-bookings-package-snapshot-destination-name", "name": "destination_name", "type": "string" },
+                    { "id": "v2-bookings-package-snapshot-start-date", "name": "start_date", "type": "datetime" },
+                    { "id": "v2-bookings-package-snapshot-end-date", "name": "end_date", "type": "datetime" },
+                    { "id": "v2-bookings-package-snapshot-base-price", "name": "base_price", "type": "decimal" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... 1"
+                },
+                {
+                  "id": "v2-bookings-customer",
+                  "name": "customer",
+                  "cols": [
+                    { "id": "v2-bookings-customer-customer-id", "name": "customer_id", "type": "ref" },
+                    { "id": "v2-bookings-customer-full-name", "name": "full_name", "type": "string" },
+                    { "id": "v2-bookings-customer-email", "name": "email", "type": "string" },
+                    { "id": "v2-bookings-customer-phone", "name": "phone", "type": "string" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... 1"
+                },
+                {
+                  "id": "v2-bookings-travelers",
+                  "name": "travelers",
+                  "cols": [
+                    { "id": "v2-bookings-travelers-full-name", "name": "full_name", "type": "string" },
+                    { "id": "v2-bookings-travelers-document", "name": "document", "type": "string" },
+                    { "id": "v2-bookings-travelers-birth-date", "name": "birth_date", "type": "datetime" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... N"
+                },
+                {
+                  "id": "v2-bookings-payment",
+                  "name": "payment",
+                  "cols": [
+                    { "id": "v2-bookings-payment-payment-id", "name": "payment_id", "type": "ref" },
+                    { "id": "v2-bookings-payment-method", "name": "method", "type": "string" },
+                    { "id": "v2-bookings-payment-status", "name": "status", "type": "string" },
+                    { "id": "v2-bookings-payment-amount", "name": "amount", "type": "decimal" },
+                    { "id": "v2-bookings-payment-paid-at", "name": "paid_at", "type": "datetime" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... 1"
+                }
+              ]
+            },
+            {
+              "id": "v2-destinations",
+              "name": "destinations",
+              "type": "entity",
+              "position": { "x": 1499, "y": 60 },
+              "cols": [
+                { "id": "v2-destinations-id", "name": "id", "type": "PK" },
+                { "id": "v2-destinations-name", "name": "name", "type": "string" },
+                { "id": "v2-destinations-country", "name": "country", "type": "string" },
+                { "id": "v2-destinations-city", "name": "city", "type": "string" },
+                { "id": "v2-destinations-season", "name": "season", "type": "string" }
+              ],
+              "nested_nodes": [
+                {
+                  "id": "v2-destinations-featured-packages",
+                  "name": "featured_packages",
+                  "cols": [
+                    { "id": "v2-destinations-featured-packages-package-id", "name": "package_id", "type": "ref" },
+                    { "id": "v2-destinations-featured-packages-code", "name": "code", "type": "string" },
+                    { "id": "v2-destinations-featured-packages-package-name", "name": "package_name", "type": "string" },
+                    { "id": "v2-destinations-featured-packages-start-date", "name": "start_date", "type": "datetime" },
+                    { "id": "v2-destinations-featured-packages-end-date", "name": "end_date", "type": "datetime" },
+                    { "id": "v2-destinations-featured-packages-base-price", "name": "base_price", "type": "decimal" }
+                  ],
+                  "nested_nodes": [
+                    {
+                      "id": "v2-destinations-featured-packages-hotel",
+                      "name": "hotel",
+                      "cols": [
+                        { "id": "v2-destinations-featured-packages-hotel-name", "name": "hotel_name", "type": "string" },
+                        { "id": "v2-destinations-featured-packages-hotel-category", "name": "category", "type": "string" },
+                        { "id": "v2-destinations-featured-packages-hotel-address", "name": "address", "type": "string" }
+                      ],
+                      "nested_nodes": [],
+                      "cardinality": "1 ... 1"
+                    }
+                  ],
+                  "cardinality": "1 ... N"
+                }
+              ]
+            },
+            {
+              "id": "v2-customers",
+              "name": "customers",
+              "type": "entity",
+              "position": { "x": 1499, "y": 654 },
+              "cols": [
+                { "id": "v2-customers-id", "name": "id", "type": "PK" },
+                { "id": "v2-customers-full-name", "name": "full_name", "type": "string" },
+                { "id": "v2-customers-email", "name": "email", "type": "string" },
+                { "id": "v2-customers-phone", "name": "phone", "type": "string" }
+              ],
+              "nested_nodes": [
+                {
+                  "id": "v2-customers-recent-bookings",
+                  "name": "recent_bookings",
+                  "cols": [
+                    { "id": "v2-customers-recent-bookings-booking-id", "name": "booking_id", "type": "ref" },
+                    { "id": "v2-customers-recent-bookings-package-name", "name": "package_name", "type": "string" },
+                    { "id": "v2-customers-recent-bookings-booked-at", "name": "booked_at", "type": "datetime" },
+                    { "id": "v2-customers-recent-bookings-status", "name": "status", "type": "string" },
+                    { "id": "v2-customers-recent-bookings-total", "name": "total", "type": "decimal" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... N"
+                }
+              ]
+            }
+          ],
+          "edges": []
+        }
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "full_query": "Agrupar las reservas confirmadas por destino del paquete para comparar los ingresos.",
+      "collections": ["bookings", "packages", "destinations"],
+      "highlighted_words": ["reservas", "destino", "paquete", "ingresos"]
+    },
+    {
+      "full_query": "Listar los paquetes de un destino con sus reservas más recientes.",
+      "collections": ["packages", "bookings"],
+      "highlighted_words": ["paquetes", "destino", "reservas"]
+    },
+    {
+      "full_query": "Abrir la reserva con el paquete, el cliente, los viajeros y el pago dentro del mismo documento.",
+      "collections": ["bookings"],
+      "highlighted_words": ["reserva", "paquete", "cliente", "viajeros", "pago"]
+    },
+    {
+      "full_query": "Ver el detalle de un destino con sus paquetes destacados y sus hoteles.",
+      "collections": ["destinations"],
+      "highlighted_words": ["destino", "paquetes", "hoteles"]
+    },
+    {
+      "full_query": "Actualizar el precio base de un paquete por su código.",
+      "collections": ["packages"],
+      "highlighted_words": ["precio", "paquete"]
+    }
+  ]
+}

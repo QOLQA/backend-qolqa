@@ -20,6 +20,7 @@ from domain.errors import (
     GoogleLoginNotConfigured,
     InvalidCredentials,
     InvalidGoogleToken,
+    InvalidTemplateSlug,
     InvalidToken,
     Missing,
     NotFoundError,
@@ -39,6 +40,9 @@ _STATUS_BY_ERROR: dict[type[DomainException], tuple[int, dict[str, str] | None]]
     NotFoundError: (status.HTTP_404_NOT_FOUND, None),
     Duplicate: (status.HTTP_409_CONFLICT, None),
     Forbidden: (status.HTTP_403_FORBIDDEN, None),
+    # S4: an invalid `template` slug is a 422 with a plain `detail` string, not
+    # the validation-error list FastAPI builds for Pydantic failures.
+    InvalidTemplateSlug: (status.HTTP_422_UNPROCESSABLE_ENTITY, None),
     InvalidCredentials: (status.HTTP_401_UNAUTHORIZED, _AUTH_HEADERS),
     InvalidToken: (status.HTTP_401_UNAUTHORIZED, _AUTH_HEADERS),
     PasswordRequiredForLocalLogin: (status.HTTP_403_FORBIDDEN, None),

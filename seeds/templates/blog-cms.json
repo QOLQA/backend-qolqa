@@ -1,0 +1,305 @@
+{
+  "slug": "blog-cms",
+  "name": "Blog / CMS",
+  "description": "Autores, publicaciones, categorías y comentarios",
+  "order": 3,
+  "is_active": true,
+  "versions": [
+    {
+      "description": "project v1.0",
+      "purpose": "Normalizada: autores, publicaciones, comentarios y etiquetas en colecciones separadas unidas por referencias.",
+      "submodels": [
+        {
+          "nodes": [
+            {
+              "id": "v1-users",
+              "name": "users",
+              "type": "entity",
+              "position": { "x": 80, "y": 60 },
+              "cols": [
+                { "id": "v1-users-id", "name": "id", "type": "PK" },
+                { "id": "v1-users-email", "name": "email", "type": "string" },
+                { "id": "v1-users-display-name", "name": "display_name", "type": "string" },
+                { "id": "v1-users-role", "name": "role", "type": "string" },
+                { "id": "v1-users-created-at", "name": "created_at", "type": "datetime" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-posts",
+              "name": "posts",
+              "type": "entity",
+              "position": { "x": 528, "y": 60 },
+              "cols": [
+                { "id": "v1-posts-id", "name": "id", "type": "PK" },
+                { "id": "v1-posts-author-id", "name": "author_id", "type": "ref" },
+                { "id": "v1-posts-category-id", "name": "category_id", "type": "ref" },
+                { "id": "v1-posts-slug", "name": "slug", "type": "string" },
+                { "id": "v1-posts-title", "name": "title", "type": "string" },
+                { "id": "v1-posts-status", "name": "status", "type": "string" },
+                { "id": "v1-posts-published-at", "name": "published_at", "type": "datetime" },
+                { "id": "v1-posts-views", "name": "views", "type": "int" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-comments",
+              "name": "comments",
+              "type": "entity",
+              "position": { "x": 979, "y": 60 },
+              "cols": [
+                { "id": "v1-comments-id", "name": "id", "type": "PK" },
+                { "id": "v1-comments-post-id", "name": "post_id", "type": "ref" },
+                { "id": "v1-comments-author-id", "name": "author_id", "type": "ref" },
+                { "id": "v1-comments-body", "name": "body", "type": "string" },
+                { "id": "v1-comments-created-at", "name": "created_at", "type": "datetime" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-categories",
+              "name": "categories",
+              "type": "entity",
+              "position": { "x": 80, "y": 680 },
+              "cols": [
+                { "id": "v1-categories-id", "name": "id", "type": "PK" },
+                { "id": "v1-categories-slug", "name": "slug", "type": "string" },
+                { "id": "v1-categories-name", "name": "name", "type": "string" },
+                { "id": "v1-categories-description", "name": "description", "type": "string" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-post-tags",
+              "name": "post_tags",
+              "type": "entity",
+              "position": { "x": 528, "y": 680 },
+              "cols": [
+                { "id": "v1-post-tags-id", "name": "id", "type": "PK" },
+                { "id": "v1-post-tags-post-id", "name": "post_id", "type": "ref" },
+                { "id": "v1-post-tags-tag-id", "name": "tag_id", "type": "ref" }
+              ],
+              "nested_nodes": []
+            },
+            {
+              "id": "v1-tags",
+              "name": "tags",
+              "type": "entity",
+              "position": { "x": 979, "y": 680 },
+              "cols": [
+                { "id": "v1-tags-id", "name": "id", "type": "PK" },
+                { "id": "v1-tags-slug", "name": "slug", "type": "string" },
+                { "id": "v1-tags-name", "name": "name", "type": "string" }
+              ],
+              "nested_nodes": []
+            }
+          ],
+          "edges": [
+            {
+              "id": "v1-edge-users-posts",
+              "source": "v1-users",
+              "target": "v1-posts",
+              "cardinality": "1 ... N"
+            },
+            {
+              "id": "v1-edge-categories-posts",
+              "source": "v1-categories",
+              "target": "v1-posts",
+              "cardinality": "1 ... N"
+            },
+            {
+              "id": "v1-edge-posts-comments",
+              "source": "v1-posts",
+              "target": "v1-comments",
+              "cardinality": "1 ... N"
+            },
+            {
+              "id": "v1-edge-users-comments",
+              "source": "v1-users",
+              "target": "v1-comments",
+              "cardinality": "1 ... N"
+            },
+            {
+              "id": "v1-edge-posts-post-tags",
+              "source": "v1-posts",
+              "target": "v1-post-tags",
+              "cardinality": "1 ... N"
+            },
+            {
+              "id": "v1-edge-tags-post-tags",
+              "source": "v1-tags",
+              "target": "v1-post-tags",
+              "cardinality": "1 ... N"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "description": "project v2.0",
+      "purpose": "Desnormalizada: cada publicación embebe su autor, su categoría, sus etiquetas y los comentarios recientes.",
+      "submodels": [
+        {
+          "nodes": [
+            {
+              "id": "v2-posts",
+              "name": "posts",
+              "type": "entity",
+              "position": { "x": 80, "y": 60 },
+              "cols": [
+                { "id": "v2-posts-id", "name": "id", "type": "PK" },
+                { "id": "v2-posts-slug", "name": "slug", "type": "string" },
+                { "id": "v2-posts-title", "name": "title", "type": "string" },
+                { "id": "v2-posts-status", "name": "status", "type": "string" },
+                { "id": "v2-posts-published-at", "name": "published_at", "type": "datetime" },
+                { "id": "v2-posts-views", "name": "views", "type": "int" }
+              ],
+              "nested_nodes": [
+                {
+                  "id": "v2-posts-author",
+                  "name": "author",
+                  "cols": [
+                    { "id": "v2-posts-author-author-id", "name": "author_id", "type": "ref" },
+                    { "id": "v2-posts-author-display-name", "name": "display_name", "type": "string" },
+                    { "id": "v2-posts-author-role", "name": "role", "type": "string" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... 1"
+                },
+                {
+                  "id": "v2-posts-category",
+                  "name": "category",
+                  "cols": [
+                    { "id": "v2-posts-category-category-id", "name": "category_id", "type": "ref" },
+                    { "id": "v2-posts-category-slug", "name": "slug", "type": "string" },
+                    { "id": "v2-posts-category-name", "name": "name", "type": "string" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... 1"
+                },
+                {
+                  "id": "v2-posts-tags",
+                  "name": "tags",
+                  "cols": [
+                    { "id": "v2-posts-tags-tag-id", "name": "tag_id", "type": "ref" },
+                    { "id": "v2-posts-tags-slug", "name": "slug", "type": "string" },
+                    { "id": "v2-posts-tags-name", "name": "name", "type": "string" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... N"
+                },
+                {
+                  "id": "v2-posts-recent-comments",
+                  "name": "recent_comments",
+                  "cols": [
+                    { "id": "v2-posts-recent-comments-comment-id", "name": "comment_id", "type": "ref" },
+                    { "id": "v2-posts-recent-comments-author-name", "name": "author_name", "type": "string" },
+                    { "id": "v2-posts-recent-comments-body", "name": "body", "type": "string" },
+                    { "id": "v2-posts-recent-comments-created-at", "name": "created_at", "type": "datetime" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... N"
+                }
+              ]
+            },
+            {
+              "id": "v2-comments",
+              "name": "comments",
+              "type": "entity",
+              "position": { "x": 1462, "y": 60 },
+              "cols": [
+                { "id": "v2-comments-id", "name": "id", "type": "PK" },
+                { "id": "v2-comments-post-id", "name": "post_id", "type": "ref" },
+                { "id": "v2-comments-body", "name": "body", "type": "string" },
+                { "id": "v2-comments-created-at", "name": "created_at", "type": "datetime" }
+              ],
+              "nested_nodes": [
+                {
+                  "id": "v2-comments-author",
+                  "name": "author",
+                  "cols": [
+                    { "id": "v2-comments-author-author-id", "name": "author_id", "type": "ref" },
+                    { "id": "v2-comments-author-display-name", "name": "display_name", "type": "string" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... 1"
+                },
+                {
+                  "id": "v2-comments-replies",
+                  "name": "replies",
+                  "cols": [
+                    { "id": "v2-comments-replies-author-name", "name": "author_name", "type": "string" },
+                    { "id": "v2-comments-replies-body", "name": "body", "type": "string" },
+                    { "id": "v2-comments-replies-created-at", "name": "created_at", "type": "datetime" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... N"
+                }
+              ]
+            },
+            {
+              "id": "v2-categories",
+              "name": "categories",
+              "type": "entity",
+              "position": { "x": 1462, "y": 698 },
+              "cols": [
+                { "id": "v2-categories-id", "name": "id", "type": "PK" },
+                { "id": "v2-categories-slug", "name": "slug", "type": "string" },
+                { "id": "v2-categories-name", "name": "name", "type": "string" },
+                { "id": "v2-categories-description", "name": "description", "type": "string" }
+              ],
+              "nested_nodes": [
+                {
+                  "id": "v2-categories-top-posts",
+                  "name": "top_posts",
+                  "cols": [
+                    { "id": "v2-categories-top-posts-post-id", "name": "post_id", "type": "ref" },
+                    { "id": "v2-categories-top-posts-title", "name": "title", "type": "string" },
+                    { "id": "v2-categories-top-posts-slug", "name": "slug", "type": "string" },
+                    { "id": "v2-categories-top-posts-published-at", "name": "published_at", "type": "datetime" },
+                    { "id": "v2-categories-top-posts-views", "name": "views", "type": "int" }
+                  ],
+                  "nested_nodes": [],
+                  "cardinality": "1 ... N"
+                }
+              ]
+            }
+          ],
+          "edges": []
+        }
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "full_query": "Listar las publicaciones publicadas con su autor y su categoría para la portada.",
+      "collections": ["posts", "users", "categories"],
+      "highlighted_words": ["publicaciones", "autor", "categoría"]
+    },
+    {
+      "full_query": "Calcular el ranking de los autores con más comentarios en el blog.",
+      "collections": ["comments", "users"],
+      "highlighted_words": ["autores", "comentarios"]
+    },
+    {
+      "full_query": "Buscar las publicaciones de una etiqueta ordenadas por fecha de publicación.",
+      "collections": ["post_tags", "posts"],
+      "highlighted_words": ["publicaciones", "etiqueta", "fecha"]
+    },
+    {
+      "full_query": "Abrir la página de un artículo con su autor, su categoría, sus etiquetas y los comentarios recientes.",
+      "collections": ["posts"],
+      "highlighted_words": ["artículo", "autor", "categoría", "etiquetas", "comentarios"]
+    },
+    {
+      "full_query": "Mostrar el hilo de comentarios de una publicación con el autor y las respuestas.",
+      "collections": ["comments"],
+      "highlighted_words": ["comentarios", "publicación", "autor", "respuestas"]
+    },
+    {
+      "full_query": "Ver la portada de una categoría con sus publicaciones más leídas.",
+      "collections": ["categories"],
+      "highlighted_words": ["categoría", "publicaciones"]
+    }
+  ]
+}

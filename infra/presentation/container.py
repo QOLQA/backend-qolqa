@@ -16,6 +16,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from domain.entities.auth.UserEntity import UserEntity
 from domain.repositories.query.repo import IQueryRepository
 from domain.repositories.solution.repo import ISolutionRepository
+from domain.repositories.template.repo import ITemplateRepository
 from domain.repositories.user.repo import IUserRepository
 from domain.repositories.version.repo import IVersionRepository
 from infra.presentation.dependencies.common import get_database
@@ -85,6 +86,12 @@ def get_version_repository(database: DatabaseDep) -> IVersionRepository:
     return VersionRepositoryImpl(database)
 
 
+def get_template_repository(database: DatabaseDep) -> ITemplateRepository:
+    from infra.persistence.repositories import TemplateRepositoryImpl
+
+    return TemplateRepositoryImpl(database)
+
+
 # ---------------------------------------------------------------------------
 # Repository dependency aliases
 # ---------------------------------------------------------------------------
@@ -92,6 +99,7 @@ UserRepoDep = Annotated[IUserRepository, Depends(get_user_repository)]
 SolutionRepoDep = Annotated[ISolutionRepository, Depends(get_solution_repository)]
 QueryRepoDep = Annotated[IQueryRepository, Depends(get_query_repository)]
 VersionRepoDep = Annotated[IVersionRepository, Depends(get_version_repository)]
+TemplateRepoDep = Annotated[ITemplateRepository, Depends(get_template_repository)]
 
 
 # ---------------------------------------------------------------------------
@@ -234,7 +242,12 @@ GetUserByIdUseCaseDep = Annotated[Callable, Depends(get_get_user_by_id_use_case)
 # ---------------------------------------------------------------------------
 # Solution use-case factories
 # ---------------------------------------------------------------------------
-def get_create_solution_use_case(repository: SolutionRepoDep) -> Callable:
+def get_create_solution_use_case(
+    repository: SolutionRepoDep,
+    version_repository: VersionRepoDep,
+    query_repository: QueryRepoDep,
+    template_repository: TemplateRepoDep,
+) -> Callable:
     from application.use_cases.solution.CreateSolution import create_solution
 
     return create_solution
@@ -456,3 +469,15 @@ def get_get_query_by_id_use_case(
 
 
 GetQueryByIdUseCaseDep = Annotated[Callable, Depends(get_get_query_by_id_use_case)]
+
+
+# ---------------------------------------------------------------------------
+# Template use-case factories
+# ---------------------------------------------------------------------------
+def get_list_templates_use_case(repository: TemplateRepoDep) -> Callable:
+    from application.use_cases.template.ListTemplates import list_templates
+
+    return list_templates
+
+
+ListTemplatesUseCaseDep = Annotated[Callable, Depends(get_list_templates_use_case)]

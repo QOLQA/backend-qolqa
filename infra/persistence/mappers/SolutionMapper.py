@@ -1,10 +1,12 @@
 from datetime import UTC, datetime
 
+from application.dtos.solution.results import CreateSolutionResult
 from application.dtos.solution.SolutionRequest import SolutionCreateRequest
 from domain.entities.SolutionEntity import SolutionEntity
 from domain.entities.SolutionPreview import SolutionPreview
 from domain.entities.VersionEntity import VersionEntity
 from infra.presentation.dtos.solution.response import (
+    SolutionCreateResponse,
     SolutionPreviewResponse,
     SolutionResponse,
 )
@@ -84,3 +86,18 @@ class SolutionMapper:
             'last_updated_at': datetime.now(UTC),
             'preview': entity.preview.to_dict() if entity.preview is not None else None,
         }
+
+    @staticmethod
+    def to_create_response(result: CreateSolutionResult) -> SolutionCreateResponse:
+        """Build the ``POST /solutions`` response from the use-case result.
+
+        S4: the clone counters are only included when a template was used. Every
+        inherited field is passed explicitly so it stays in the body (``None``
+        values included) under ``response_model_exclude_unset=True``.
+        """
+        fields = SolutionMapper.to_response(result.solution).model_dump()
+        if result.template_slug is not None:
+            fields['versions_count'] = result.versions_count
+            fields['queries_count'] = result.queries_count
+
+        return SolutionCreateResponse(**fields)

@@ -27,17 +27,20 @@ from infra.presentation.dependencies import (
     DatabaseDep,
     QueryRepoDep,
     SolutionRepoDep,
+    TemplateRepoDep,
     VersionRepoDep,
 )
 from infra.presentation.dtos.solution.request import (
     SolutionCreateRequest,
     SolutionPartialUpdateRequest,
 )
-from infra.presentation.dtos.solution.response import SolutionResponse
+from infra.presentation.dtos.solution.response import (
+    SolutionCreateResponse,
+    SolutionResponse,
+)
 from infra.presentation.dtos.version.request import (
     VersionCreateRequest,
     VersionPartialUpdateRequest,
-    default_version_descriptions,
 )
 from infra.presentation.dtos.version.response import VersionResponse
 
@@ -68,7 +71,12 @@ async def get_all_solutions_endpoint(
     return [SolutionMapper.to_response(e) for e in entities]
 
 
-@router.post('', response_model=SolutionResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    '',
+    response_model=SolutionCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+    response_model_exclude_unset=True,
+)
 @limiter.limit("20/minute")
 async def create_solution_endpoint(
     request: Request,
@@ -76,51 +84,49 @@ async def create_solution_endpoint(
     current_user: CurrentUserDep,
     solution_repository: SolutionRepoDep,
     version_repository: VersionRepoDep,
-) -> SolutionResponse:
-    """Create a new solution seeded with the default empty versions for the current user."""
-    # 1. Create the solution
+    query_repository: QueryRepoDep,
+    template_repository: TemplateRepoDep,
+) -> SolutionCreateResponse:
+    """Create a new solution for the current user.
+
+    Without ``template`` the solution is seeded with the two empty default
+    versions, exactly as before. With ``template`` the active template is cloned
+    into an independent project (versions + queries) and the response carries the
+    clone counters. S8: the orchestration lives in the ``CreateSolution`` use
+    case; this endpoint only adapts HTTP.
+    """
     command = CreateSolutionCommand(
         name=solution_create.name,
         last_version_saved=solution_create.last_version_saved,
         src_img=solution_create.src_img,
         user_id=str(current_user.id),
+        template=solution_create.template,
     )
-    entity = await create_solution(solution_repository, command)
-
-    # 2. Create the default empty versions ("project v1.0", "project v2.0")
-    default_versions = []
-    for description in default_version_descriptions:
-        version_command = CreateVersionCommand(
-            submodels=[],
-            description=description,
-            solution_id=entity.id,
-            current_user_id=str(current_user.id),
-        )
-        default_versions.append(
-            await create_version(
-                version_repository, solution_repository, version_command
-            )
-        )
-
-    # 3. Point last_version_saved (and the preview) at "project v1.0"
-    updated_entity = await record_saved_version(solution_repository, entity, default_versions[0])
+    result = await create_solution(
+        solution_repository,
+        command,
+        version_repository,
+        query_repository,
+        template_repository,
+    )
+    response_body = SolutionMapper.to_create_response(result)
 
     logger.info("=" * 60)
     logger.info(">>>>>>>>>>>>> SOLUTION CREATED (clean arch):")
-    logger.info(pprint.pformat(SolutionMapper.to_response(updated_entity).model_dump(), indent=2, width=100))
+    logger.info(pprint.pformat(response_body.model_dump(), indent=2, width=100))
     logger.info("=" * 60)
 
     log_resource_operation(
         action="solution.create",
         user_id=str(current_user.id),
         resource_type="solution",
-        resource_id=updated_entity.id,
-        resource_name=updated_entity.name,
+        resource_id=result.solution.id,
+        resource_name=result.solution.name,
         status="success",
         ip_address=request.client.host if request.client else None,
     )
 
-    return SolutionMapper.to_response(updated_entity)
+    return response_body
 
 
 @router.get('/{id}', response_model=SolutionResponse)
