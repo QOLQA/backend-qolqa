@@ -29,7 +29,7 @@
               "id": "v1-orders",
               "name": "orders",
               "type": "entity",
-              "position": { "x": 420, "y": 60 },
+              "position": { "x": 528, "y": 60 },
               "cols": [
                 { "id": "v1-orders-id", "name": "id", "type": "PK" },
                 { "id": "v1-orders-customer-id", "name": "customer_id", "type": "ref" },
@@ -44,7 +44,7 @@
               "id": "v1-order-items",
               "name": "order_items",
               "type": "entity",
-              "position": { "x": 760, "y": 60 },
+              "position": { "x": 976, "y": 60 },
               "cols": [
                 { "id": "v1-order-items-id", "name": "id", "type": "PK" },
                 { "id": "v1-order-items-order-id", "name": "order_id", "type": "ref" },
@@ -59,7 +59,7 @@
               "id": "v1-tables",
               "name": "tables",
               "type": "entity",
-              "position": { "x": 80, "y": 400 },
+              "position": { "x": 80, "y": 564 },
               "cols": [
                 { "id": "v1-tables-id", "name": "id", "type": "PK" },
                 { "id": "v1-tables-number", "name": "number", "type": "int" },
@@ -73,7 +73,7 @@
               "id": "v1-dishes",
               "name": "dishes",
               "type": "entity",
-              "position": { "x": 420, "y": 400 },
+              "position": { "x": 528, "y": 564 },
               "cols": [
                 { "id": "v1-dishes-id", "name": "id", "type": "PK" },
                 { "id": "v1-dishes-name", "name": "name", "type": "string" },
@@ -175,7 +175,7 @@
               "id": "v2-dishes",
               "name": "dishes",
               "type": "entity",
-              "position": { "x": 620, "y": 60 },
+              "position": { "x": 1085, "y": 60 },
               "cols": [
                 { "id": "v2-dishes-id", "name": "id", "type": "PK" },
                 { "id": "v2-dishes-name", "name": "name", "type": "string" },
@@ -202,7 +202,7 @@
               "id": "v2-customers",
               "name": "customers",
               "type": "entity",
-              "position": { "x": 620, "y": 420 },
+              "position": { "x": 1085, "y": 538 },
               "cols": [
                 { "id": "v2-customers-id", "name": "id", "type": "PK" },
                 { "id": "v2-customers-full-name", "name": "full_name", "type": "string" },

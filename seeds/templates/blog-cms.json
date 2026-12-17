@@ -29,7 +29,7 @@
               "id": "v1-posts",
               "name": "posts",
               "type": "entity",
-              "position": { "x": 420, "y": 60 },
+              "position": { "x": 528, "y": 60 },
               "cols": [
                 { "id": "v1-posts-id", "name": "id", "type": "PK" },
                 { "id": "v1-posts-author-id", "name": "author_id", "type": "ref" },
@@ -46,7 +46,7 @@
               "id": "v1-comments",
               "name": "comments",
               "type": "entity",
-              "position": { "x": 760, "y": 60 },
+              "position": { "x": 979, "y": 60 },
               "cols": [
                 { "id": "v1-comments-id", "name": "id", "type": "PK" },
                 { "id": "v1-comments-post-id", "name": "post_id", "type": "ref" },
@@ -60,7 +60,7 @@
               "id": "v1-categories",
               "name": "categories",
               "type": "entity",
-              "position": { "x": 80, "y": 400 },
+              "position": { "x": 80, "y": 680 },
               "cols": [
                 { "id": "v1-categories-id", "name": "id", "type": "PK" },
                 { "id": "v1-categories-slug", "name": "slug", "type": "string" },
@@ -73,7 +73,7 @@
               "id": "v1-post-tags",
               "name": "post_tags",
               "type": "entity",
-              "position": { "x": 420, "y": 400 },
+              "position": { "x": 528, "y": 680 },
               "cols": [
                 { "id": "v1-post-tags-id", "name": "id", "type": "PK" },
                 { "id": "v1-post-tags-post-id", "name": "post_id", "type": "ref" },
@@ -85,7 +85,7 @@
               "id": "v1-tags",
               "name": "tags",
               "type": "entity",
-              "position": { "x": 760, "y": 400 },
+              "position": { "x": 979, "y": 680 },
               "cols": [
                 { "id": "v1-tags-id", "name": "id", "type": "PK" },
                 { "id": "v1-tags-slug", "name": "slug", "type": "string" },
@@ -206,7 +206,7 @@
               "id": "v2-comments",
               "name": "comments",
               "type": "entity",
-              "position": { "x": 620, "y": 60 },
+              "position": { "x": 1462, "y": 60 },
               "cols": [
                 { "id": "v2-comments-id", "name": "id", "type": "PK" },
                 { "id": "v2-comments-post-id", "name": "post_id", "type": "ref" },
@@ -241,7 +241,7 @@
               "id": "v2-categories",
               "name": "categories",
               "type": "entity",
-              "position": { "x": 620, "y": 420 },
+              "position": { "x": 1462, "y": 698 },
               "cols": [
                 { "id": "v2-categories-id", "name": "id", "type": "PK" },
                 { "id": "v2-categories-slug", "name": "slug", "type": "string" },

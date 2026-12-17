@@ -29,7 +29,7 @@
               "id": "v1-orders",
               "name": "orders",
               "type": "entity",
-              "position": { "x": 420, "y": 60 },
+              "position": { "x": 528, "y": 60 },
               "cols": [
                 { "id": "v1-orders-id", "name": "id", "type": "PK" },
                 { "id": "v1-orders-customer-id", "name": "customer_id", "type": "ref" },
@@ -43,7 +43,7 @@
               "id": "v1-payments",
               "name": "payments",
               "type": "entity",
-              "position": { "x": 760, "y": 60 },
+              "position": { "x": 976, "y": 60 },
               "cols": [
                 { "id": "v1-payments-id", "name": "id", "type": "PK" },
                 { "id": "v1-payments-order-id", "name": "order_id", "type": "ref" },
@@ -58,7 +58,7 @@
               "id": "v1-products",
               "name": "products",
               "type": "entity",
-              "position": { "x": 80, "y": 400 },
+              "position": { "x": 80, "y": 506 },
               "cols": [
                 { "id": "v1-products-id", "name": "id", "type": "PK" },
                 { "id": "v1-products-sku", "name": "sku", "type": "string" },
@@ -73,7 +73,7 @@
               "id": "v1-order-items",
               "name": "order_items",
               "type": "entity",
-              "position": { "x": 420, "y": 400 },
+              "position": { "x": 528, "y": 506 },
               "cols": [
                 { "id": "v1-order-items-id", "name": "id", "type": "PK" },
                 { "id": "v1-order-items-order-id", "name": "order_id", "type": "ref" },
@@ -189,7 +189,7 @@
               "id": "v2-customers",
               "name": "customers",
               "type": "entity",
-              "position": { "x": 560, "y": 60 },
+              "position": { "x": 1292, "y": 60 },
               "cols": [
                 { "id": "v2-customers-id", "name": "id", "type": "PK" },
                 { "id": "v2-customers-email", "name": "email", "type": "string" },
